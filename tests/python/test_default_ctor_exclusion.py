@@ -34,7 +34,7 @@ def main() -> None:
     call = next((line for line in text.splitlines() if "    QPushButton:" in line), "")
     if "(() -> _qt_QPushButton)" in call:
         raise SystemExit("zero-argument QPushButton constructor still appears in Definition")
-    if "((text: string | ustring) -> _qt_QPushButton)" not in call:
+    if "{ new: ((text: string | ustring) -> _qt_QPushButton) }" not in call:
         raise SystemExit("text QPushButton constructor should remain available")
     print("default constructor Definition fixture passed")
 

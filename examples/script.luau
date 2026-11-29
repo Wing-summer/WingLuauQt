@@ -27,20 +27,20 @@ local currentData = api.data
 assert(currentData.name == "snapshot")
 api.data = snapshot
 assert(api.data.name == "changed")
-local internal = app.InternalApi()
+local internal = app.InternalApi.new()
 assert(internal:multiply(4) == 8)
 internal.factor = 3
 assert(internal:multiply(4) == 12 and internal:secret(2) == 12)
-local dialog = app.ExampleDialog()
+local dialog = app.ExampleDialog.new()
 dialog:set_window_title(api.title)
 assert(dialog:window_title() == "from Luau")
 assert(dialog:greeting() ~= "")
 assert((dialog :: any).exec == nil)
-local button = qt.QPushButton("ok")
+local button = qt.QPushButton.new("ok")
 button:set_parent(dialog)
 assert(button:text() == "ok")
 
-local tools = qt.QtTools()
+local tools = qt.QtTools.new()
 assert(tools:label() == "custom qt module")
 
 assert(reader.read_int() == 7)

@@ -197,7 +197,7 @@ def scan_semantics(
             else pathlib.Path(file.name).resolve() == source.resolve()
         ):
             owned_namespaces.append(cursor)
-    # tsujikiri 0.33 has no public scope-inventory entry point. Reuse its scope
+    # tsujikiri has no public scope-inventory entry point. Reuse its scope
     # traversal here so nested and inline namespaces match its IR parser exactly.
     iter_scopes = cast(
         Callable[[Iterable[Cursor], list[str], str], Iterable[tuple[Cursor, object, str]]],

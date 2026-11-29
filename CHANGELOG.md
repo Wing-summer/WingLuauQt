@@ -1,5 +1,15 @@
 # Version status / 版本状态
 
+## 1.0.1
+
+Updated the binding generator dependency to tsujikiri 0.34.0.
+
+绑定生成器依赖更新至 tsujikiri 0.34.0。
+
+Constructible classes now expose `Type.new(...)` in Luau. The `int64`, `uint64`, and `ustring` conversions use direct calls.
+
+可构造的类在 Luau 中使用 `Type.new(...)`。`int64`、`uint64` 和 `ustring` 使用直接调用进行值转换。
+
 ## 1.0.0
 
 WingLuauQt generates standalone Qt/Luau static-library projects, module APIs and Luau definitions from SDK discovery and application policies. The examples and tests cover widget execution, callbacks, UI loading, application extensions and table conversions.

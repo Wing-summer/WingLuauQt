@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
       }
     };
     check(R"(
-            local service = app.ScriptService()
+            local service = app.ScriptService.new()
             assert(not pcall(function() service.echo_view() end))
             assert(not pcall(function() service.echo_view(nil, "x") end))
             assert(not pcall(function() service.echo_view({}, "x") end))
@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
             assert(data.name == "Qt" and data.values[3] == 3)
             assert(service:identity_map({name="container"}).name == "container")
             assert(service.secret == nil and service.public_slot == nil and service.hidden_slot == nil)
-            local dialog = app.ScriptDialog()
+            local dialog = app.ScriptDialog.new()
             dialog:set_window_title("first")
             assert(dialog:title() == "first")
             dialog:rename("second")

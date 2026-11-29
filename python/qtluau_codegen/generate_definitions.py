@@ -35,7 +35,7 @@ from .catalog import (
 from .declaration_tables import merge_namespace_declarations
 from .extensions import definitions as extension_definitions
 from .function_naming import rename_declarations
-from .luau_definitions import class_definition
+from .luau_definitions import class_definition, constructor_table
 from .models import (
     ClassDefinition,
     JsonObject,
@@ -75,7 +75,7 @@ def constructor_type(name: str, definition: ClassDefinition, string_alias: str =
             f"{n}: {'string | ' + string_alias if t == 'string' else t}" for n, t in ctor
         )
         signatures.append(f"(({args}) -> _qt_{name})")
-    return " & ".join(signatures) if signatures else "{}"
+    return constructor_table(signatures)
 
 
 def class_def(name: str, metadata: ClassDefinition) -> str:
@@ -351,9 +351,8 @@ def generate(
                     f"{name}: {kind.replace('$self', type_name)}" for name, kind in parameters
                 )
                 constructors.append(f"(({arguments}) -> {type_name})")
-            common_definition.append(
-                f"\ndeclare {alias}: " + (" & ".join(constructors) if constructors else "{}")
-            )
+            value_type = (" & ".join(constructors) or "{}") if canonical == "QString" else constructor_table(constructors)
+            common_definition.append(f"\ndeclare {alias}: {value_type}")
             lines.append(f"    {canonical}: typeof({alias}),")
         else:
             builtins = [
@@ -375,7 +374,7 @@ def generate(
         signature = (
             "{}"
             if constructor_excluded(excluded_members, "QVariant")
-            else (f"(() -> {variant_name}) & ((value: any, typeName: string?) -> {variant_name})")
+            else constructor_table([f"(() -> {variant_name})", f"((value: any, typeName: string?) -> {variant_name})"])
         )
         common_lines.append(f"declare {alias}: {signature}")
         lines.append(f"    QVariant: typeof({alias}),")

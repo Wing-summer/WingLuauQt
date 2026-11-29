@@ -70,14 +70,14 @@ SDK 目录在生成时按需初始化，导入模块和查看命令行帮助不�
 
 Canonical namespace declarations distinguish SDK-owned scopes from namespaces
 reopened by SDK headers, avoiding a standard-library blacklist. The pinned
-0.33.0 dependency has no public scope-inventory API; one typed compatibility
+tsujikiri release has no public scope-inventory API; one typed compatibility
 boundary reuses its `_iter_scope_decls` traversal so nested and inline namespace
 semantics remain identical to its parser. No parser monkey-patching or copied
 extraction implementation is used. Native API parser scopes are derived from
 configured qualified symbols rather than a maintained namespace allowlist.
 
 使用命名空间的规范声明判断其是否属于 SDK，避免把 SDK 头文件重新打开的
-标准库命名空间误认为 SDK 本身，不维护标准库黑名单。当前固定依赖 0.33.0
+标准库命名空间误认为 SDK 本身，不维护标准库黑名单。当前固定的 tsujikiri 版本
 没有公开的命名空间清点接口，因此通过一个带类型约束的兼容边界复用其
 `_iter_scope_decls` 遍历，保持嵌套与 inline 命名空间的处理语义一致；不修改
 解析器运行时行为，也不复制声明提取实现。宿主 API 的解析范围由配置中的完整

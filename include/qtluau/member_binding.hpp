@@ -9,6 +9,18 @@
 
 namespace qtluau {
 namespace detail {
+inline int callClassConstructor(lua_State *L) {
+    const int arguments = lua_gettop(L);
+    lua_pushvalue(L, lua_upvalueindex(1));
+    lua_insert(L, 1);
+    // LuaBridge's constructor dispatcher reserves its first argument for the
+    // class.
+    lua_pushnil(L);
+    lua_insert(L, 2);
+    lua_call(L, arguments + 1, 1);
+    return 1;
+}
+
 template <class T> int checkedMethodCall(lua_State *L) {
   // Check before LuaBridge computes absolute indices or decodes native
   // arguments.
@@ -36,6 +48,24 @@ luabridge::LuaRef staticClassFunction(const luabridge::LuaRef &key,
   return result.isFunction() ? result : luabridge::LuaRef(state);
 }
 } // namespace detail
+
+// Call while the LuaBridge class registration is open. Put new on the public
+// table so it is local to the class, even when a base class is constructible.
+inline void publishClassConstructor(lua_State *L, const char *name) {
+    // LuaBridge leaves the namespace and the const, instance and static
+    // metatables on the stack during class registration.
+    const int classMetatable = lua_gettop(L);
+    lua_rawgetfield(L, classMetatable, "__call");
+    if (lua_isfunction(L, -1)) {
+        lua_rawgetfield(L, classMetatable - 3, name);
+        lua_insert(L, -2);
+        lua_pushcclosure(L, &detail::callClassConstructor, "new", 1);
+        lua_rawsetfield(L, -2, "new");
+        lua_pushnil(L);
+        lua_rawsetfield(L, classMetatable, "__call");
+    }
+    lua_pop(L, 1);
+}
 
 // Wrap only instance methods. Constructors, module functions, properties and
 // metamethods retain their original calling conventions.

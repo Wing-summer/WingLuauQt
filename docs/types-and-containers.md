@@ -42,7 +42,7 @@ local copy = ustring(text)            -- 复制已有 ustring
 
 ## 容器与迭代
 
-不配置 `stringlist`、`variantlist`、`variantmap` 或其他容器别名，也不构造 `qt.QStringList()`、`qt.QVariantList()`、`qt.QVariantMap()`。在 `common.types` 配置容器或将其作为 Qt 类选中会报错；转换层仍接受对应原生签名。
+不配置 `stringlist`、`variantlist`、`variantmap` 或其他容器别名，也不构造 `qt.QStringList.new()`、`qt.QVariantList.new()`、`qt.QVariantMap.new()`。在 `common.types` 配置容器或将其作为 Qt 类选中会报错；转换层仍接受对应原生签名。
 
 QStringList、QVariantList、QList/Qt6 QVector 转为从 **1** 开始的连续 table；QVariantMap、QVariantHash、QMap<QString, T>、QHash<QString, T> 转为字符串键 table。泛型容器递归转换元素，支持数值、bool、QString、QByteArray、已注册的 QColor/QFont 值类型和已支持的嵌套容器。生成器只接受元素本身具有转换支持的容器签名。
 
@@ -54,7 +54,7 @@ for index, name in names do
 end
 -- ipairs(names)、pairs(names) 同样可用。
 
-local combo = qt.QComboBox()
+local combo = qt.QComboBox.new()
 combo:add_items(names)
 combo:set_item_data(0, {id = 123, tags = {"a", "b"}}, 256)
 local data = combo:item_data(0, 256)
@@ -86,14 +86,14 @@ Luau table 不能保留 nil 元素，因此 `qt.null` 表示容器中的显式�
 普通 Lua number 默认装为 double，普通 string 默认装为 QString，空 table 默认装为 QVariantList。需要精确 Qt 类型（包括空映射、整数类型、二进制内容）时显式装箱：
 
 ```lua
-local box = qt.QVariant({answer = 42}, "QVariantMap")
+local box = qt.QVariant.new({answer = 42}, "QVariantMap")
 assert(box:type_name() == "QVariantMap")
 local copy = box:to_value()
 assert(copy.answer == 42)
 
-local emptyMap = variant({}, "QVariantMap")
-local bytes = variant(bytearray("a\0\255"))
-local exact = variant("9223372036854775807", "qlonglong")
+local emptyMap = variant.new({}, "QVariantMap")
+local bytes = variant.new(bytearray.new("a\0\255"))
+local exact = variant.new("9223372036854775807", "qlonglong")
 -- 超出 number 安全范围时，to_value() 返回完整位宽的 int64 / uint64 userdata。
 ```
 

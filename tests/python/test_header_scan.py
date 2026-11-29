@@ -16,11 +16,14 @@ import tempfile
 MOCK_BINDINGS = r"""#pragma once
 #include <type_traits>
 struct lua_State {};
-namespace qtluau { template<class T> void guardClassMethods(lua_State*) {} }
+namespace qtluau {
+template<class T> void guardClassMethods(lua_State*) {}
+inline void publishClassConstructor(lua_State*, const char*) {}
+}
 namespace luabridge {
 struct Namespace;
 template <class T> struct Class {
-    template <class Signature> Class& addConstructor() { return *this; }
+    template <class... Signatures> Class& addConstructor() { return *this; }
     template <class... F> Class& addFunction(const char*, F&&...) { return *this; }
     template <class... F> Class& addStaticFunction(const char*, F&&...) { return *this; }
     template <class... F> Class& addProperty(const char*, F&&...) { return *this; }
@@ -93,17 +96,14 @@ def main() -> None:
         if "_cpp_fixture__FromInclude" in a_def or "fromInclude" in a_def:
             raise SystemExit("a transitive include type leaked into the input header's output")
         if (
-            "(() -> _cpp_fixture__a__Value)" not in (out / "all.d.luau").read_text()
+            "new: (() -> _cpp_fixture__a__Value)" not in (out / "all.d.luau").read_text()
             or "& ((arg1: number) -> _cpp_fixture__a__Value)"
             not in (out / "all.d.luau").read_text()
         ):
             raise SystemExit(
                 "constructor overload signatures are not represented as an intersection"
             )
-        abstract_body = a_def.split("declare extern type _cpp_fixture__a__Abstract", 1)[1].split(
-            "\nend", 1
-        )[0]
-        if "__call:" in abstract_body:
+        if "Abstract: { new:" in a_def:
             raise SystemExit("abstract class must not be emitted with a constructor")
 
         aggregator = (out / "register_all_scanned_bindings.cpp").read_text(encoding="utf-8")
@@ -131,7 +131,7 @@ def main() -> None:
             )
         if (
             "declare fixture: {" not in all_def
-            or "FromInclude: ((" not in all_def
+            or "FromInclude: { new: ((" not in all_def
             or "a: {" not in all_def
         ):
             raise SystemExit("aggregate Definition did not create a merged namespace tree")

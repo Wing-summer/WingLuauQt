@@ -4,51 +4,51 @@
 
 -- Instantiate every wrapper type registered by runtime/qt_bindings.cpp.
 local widgets = {
-    qt.QWidget(), qt.QPushButton(), qt.QLabel(), qt.QLineEdit(), qt.QCheckBox(), qt.QComboBox(),
-    qt.QFrame(), qt.QTextEdit(), qt.QPlainTextEdit(), qt.QRadioButton(), qt.QToolButton(),
-    qt.QSpinBox(), qt.QDoubleSpinBox(), qt.QSlider(), qt.QScrollBar(), qt.QProgressBar(),
-    qt.QListWidget(), qt.QTreeWidget(), qt.QTableWidget(), qt.QListView(), qt.QTreeView(),
-    qt.QTableView(), qt.QTabWidget(), qt.QTabBar(), qt.QStackedWidget(), qt.QToolBox(),
-    qt.QGroupBox(), qt.QSplitter(), qt.QScrollArea(), qt.QMenu(), qt.QMenuBar(), qt.QToolBar(),
-    qt.QStatusBar(), qt.QDialogButtonBox(), qt.QDateEdit(), qt.QTimeEdit(), qt.QDateTimeEdit(),
-    qt.QLCDNumber(), qt.QCalendarWidget(), qt.QDial(), qt.QKeySequenceEdit(), qt.QFontComboBox(),
-    qt.QGraphicsView(), qt.QCommandLinkButton(), qt.QVBoxLayout(), qt.QHBoxLayout(), qt.QGridLayout()
+    qt.QWidget.new(), qt.QPushButton.new(), qt.QLabel.new(), qt.QLineEdit.new(), qt.QCheckBox.new(), qt.QComboBox.new(),
+    qt.QFrame.new(), qt.QTextEdit.new(), qt.QPlainTextEdit.new(), qt.QRadioButton.new(), qt.QToolButton.new(),
+    qt.QSpinBox.new(), qt.QDoubleSpinBox.new(), qt.QSlider.new(), qt.QScrollBar.new(), qt.QProgressBar.new(),
+    qt.QListWidget.new(), qt.QTreeWidget.new(), qt.QTableWidget.new(), qt.QListView.new(), qt.QTreeView.new(),
+    qt.QTableView.new(), qt.QTabWidget.new(), qt.QTabBar.new(), qt.QStackedWidget.new(), qt.QToolBox.new(),
+    qt.QGroupBox.new(), qt.QSplitter.new(), qt.QScrollArea.new(), qt.QMenu.new(), qt.QMenuBar.new(), qt.QToolBar.new(),
+    qt.QStatusBar.new(), qt.QDialogButtonBox.new(), qt.QDateEdit.new(), qt.QTimeEdit.new(), qt.QDateTimeEdit.new(),
+    qt.QLCDNumber.new(), qt.QCalendarWidget.new(), qt.QDial.new(), qt.QKeySequenceEdit.new(), qt.QFontComboBox.new(),
+    qt.QGraphicsView.new(), qt.QCommandLinkButton.new(), qt.QVBoxLayout.new(), qt.QHBoxLayout.new(), qt.QGridLayout.new()
 }
 for _, widget in ipairs(widgets) do
     assert(widget ~= nil)
 end
 
-assert(qt.QTextEdit("hello"):to_plain_text() == "hello")
-assert(qt.QPlainTextEdit("plain"):to_plain_text() == "plain")
-assert(qt.QRadioButton("radio"):text() == "radio")
-assert(qt.QCommandLinkButton("command"):text() == "command")
-assert(qt.QGroupBox("group"):title() == "group")
-assert(qt.QMenu("menu"):title() == "menu")
-assert(qt.QToolBar("toolbar"):window_title() == "toolbar")
+assert(qt.QTextEdit.new("hello"):to_plain_text() == "hello")
+assert(qt.QPlainTextEdit.new("plain"):to_plain_text() == "plain")
+assert(qt.QRadioButton.new("radio"):text() == "radio")
+assert(qt.QCommandLinkButton.new("command"):text() == "command")
+assert(qt.QGroupBox.new("group"):title() == "group")
+assert(qt.QMenu.new("menu"):title() == "menu")
+assert(qt.QToolBar.new("toolbar"):window_title() == "toolbar")
 
-local tabBar = qt.QTabBar()
+local tabBar = qt.QTabBar.new()
 assert(tabBar:count() == 0)
-local toolbox = qt.QToolBox()
+local toolbox = qt.QToolBox.new()
 assert(toolbox:count() == 0)
 assert(type(toolbox:current_index()) == "number")
 
-local tableWidget = qt.QTableWidget()
+local tableWidget = qt.QTableWidget.new()
 assert(tableWidget:row_count() == 0)
 tableWidget:clear()
-local tree = qt.QTreeWidget()
+local tree = qt.QTreeWidget.new()
 assert(tree:top_level_item_count() == 0)
-local list = qt.QListWidget()
+local list = qt.QListWidget.new()
 list:add_item(ustring("item"))
 assert(list:count() == 1)
 
 -- Typed child lookups return concrete wrappers for controls loaded by QUiLoader.
-local lookupRoot = qt.QWidget()
-local lookupToolBox = qt.QToolBox()
+local lookupRoot = qt.QWidget.new()
+local lookupToolBox = qt.QToolBox.new()
 lookupToolBox:set_object_name("lookupToolBox")
 lookupToolBox:set_parent(lookupRoot)
 local typedToolBox = lookupRoot:find_child_tool_box("lookupToolBox")
 assert(typedToolBox:count() == 0)
-local lookupDoubleSpin = qt.QDoubleSpinBox()
+local lookupDoubleSpin = qt.QDoubleSpinBox.new()
 lookupDoubleSpin:set_object_name("lookupDoubleSpin")
 lookupDoubleSpin:set_parent(lookupRoot)
 local typedDoubleSpin = lookupRoot:find_child_double_spin_box("lookupDoubleSpin")

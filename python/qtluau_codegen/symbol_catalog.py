@@ -53,13 +53,15 @@ def emit_symbol_catalog(
         return source
 
     def node(name: str, source: str, identity: str, root: bool,
-             ancestors: tuple[str, ...] = ()) -> JsonObject:
+             ancestors: tuple[str, ...] = (), *, exported_type: bool = False) -> JsonObject:
         """Render one symbol and queue its member page without walking descendants."""
         source = rename_declarations(naming, f"declare {name}: {source}").split(":", 1)[1].strip()
         resolved = shape(source)
         is_table = resolved.startswith("{") and resolved.endswith("}")
+        named_module = root and module_types is not None and name in module_types
+        constructor_field = r"__call\s*:" if named_module or exported_type else r"(?:new|__call)\s*:"
         call = next((field.split(":", 1)[1] for field in table_fields(resolved[1:-1])
-                     if re.match(r"__call\s*:", field)), "") if is_table else ""
+                     if re.match(constructor_field, field)), "") if is_table else ""
         instance = name if name in types else "_qt_" + name
         returned = re.search(r"->\s*([A-Za-z_]\w*)", call or source)
         returned_type = returned[1] if returned else ""
@@ -117,7 +119,8 @@ def emit_symbol_catalog(
                     for name, body in sorted(members.items())]
         if module is not None and module_types:
             for name in sorted(module_types.get(module, [])):
-                child = node(name, name, identity + "/type:" + name, False, ancestors)
+                child = node(name, name, identity + "/type:" + name, False, ancestors,
+                             exported_type=True)
                 child["kind"] = "interface"
                 child["detail"] = "type " + name
                 children.append(child)

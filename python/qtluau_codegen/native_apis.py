@@ -214,6 +214,7 @@ def emit_native_apis(
                 f"void {symbol}(lua_State *L) {{",
                 f'auto cls = luabridge::getGlobalNamespace(L).beginNamespace("{namespace}").beginClass<{native}>("{name}");',
                 "cls.addConstructor<void (*)(), void (*)()>();",
+                f'qtluau::publishClassConstructor(L, "{name}");',
             ]
             properties: list[JsonObject] = []
             for field in record.fields:

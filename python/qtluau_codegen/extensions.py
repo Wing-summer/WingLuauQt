@@ -20,7 +20,7 @@ from .assets import support_root
 from .class_codegen import render_members
 from .discovery import discover_sdk
 from .exclusions import excluded_method
-from .luau_definitions import class_definition
+from .luau_definitions import class_definition, constructor_table
 from .member_scan import Members, scan_members
 from .models import JsonObject, object_field, object_list_field, string_list_field
 from .type_policy import KEYWORDS
@@ -326,6 +326,7 @@ def emit_extensions(config: JsonObject, out: pathlib.Path, base: pathlib.Path) -
                         f'static_assert(std::is_default_constructible_v<{native}>, "constructible requires a public default constructor");'
                     )
                     cpp.append("cls.addConstructor<void (*)(), void (*)()>();")
+                    cpp.append(f'qtluau::publishClassConstructor(L, "{name}");')
                 member_code, access_code, methods, properties = render_members(
                     native,
                     wrapper,
@@ -462,7 +463,7 @@ def definitions(entries: list[JsonObject]) -> str:
         fields = [(str(prop["name"]), str(prop["type"])) for prop in object_list_field(entry, "properties")]
         lines.append(class_definition(alias, methods,
                      "_qt_QWidget" if entry["base"] == "QWidget" else None, fields))
-        constructor = f"(() -> {alias})" if entry["constructible"] else "{}"
+        constructor = constructor_table([f"(() -> {alias})"] if entry["constructible"] else [])
         namespaces.setdefault(namespace, []).append(f"    {name}: {constructor},")
     for namespace, fields in namespaces.items():
         if namespace:

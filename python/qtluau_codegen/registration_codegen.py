@@ -203,6 +203,8 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
             ]
         )
         common.extend(constructor(name, definition, cpp))
+        if name != "QString":
+            common.append(f'publishClassConstructor(L, "{alias}");')
         native_groups: dict[str, list[str]] = {}
         for value_method in COMMON_NATIVE_METHODS[name]:
             method = value_method.native
@@ -264,11 +266,10 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
             'lua_pushnil(L); lua_setglobal(L, "_qtluau_QVariant");',
         ]
     )
-    common.append(
-        "lua_newtable(L);"
-        if excluded_method(members, "QVariant", "new", [])
-        else 'lua_pushcfunction(L, ::qtluau::constructVariant, "QVariant");'
-    )
+    common.append("lua_newtable(L);")
+    if not excluded_method(members, "QVariant", "new", []):
+        common.extend(['lua_pushcfunction(L, ::qtluau::constructVariant, "new");',
+                       'lua_rawsetfield(L, -2, "new");'])
     common.extend(
         [
             'lua_pushvalue(L, -1); lua_setfield(L, LUA_REGISTRYINDEX, "qtluau.binding.class.QVariant");'
@@ -302,6 +303,7 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
             ]
         )
         code.extend(constructor(name, definition, name))
+        code.append(f'publishClassConstructor(L, "{name}");')
         groups: dict[str, list[str]] = {}
         for method, count in VALUE_NATIVE_METHODS[name]:
             if not method_enabled(name, method["name"]) or excluded_method(
@@ -371,6 +373,7 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
                 code.append("}")
         else:
             code.extend(ctors)
+        code.append(f'publishClassConstructor(L, "{name}");')
         code.extend(method_lines(name, widget_definition["methods"], cpp))
         if base in {"QWidget", "QLayout"} or name in {"QWidget", "QLayout"}:
             code.append(f"::qtluau::{backend_namespace}::extendDiscoveredWidget(cls);")

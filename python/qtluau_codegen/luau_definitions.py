@@ -17,6 +17,11 @@ from .models import Method, Parameters
 from .module_policy import KEYWORDS
 
 
+def constructor_table(signatures: list[str]) -> str:
+    """Expose resolved constructor signatures as a class table's new field."""
+    return "{ new: " + " & ".join(signatures) + " }" if signatures else "{}"
+
+
 @cache
 def generator() -> Generator:
     """Reuse the built-in renderer without remapping already-resolved Luau types."""

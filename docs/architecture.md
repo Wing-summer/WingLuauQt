@@ -6,7 +6,7 @@ WingLuauQt 是未发布的 Qt/Luau 静态库工程生成器。Python 根据 Qt S
 
 ## Discovery and generation / 发现与生成
 
-- `discovery.py`, `selection.py`, `api_baseline.py`: SDK discovery through tsujikiri 0.33.0, inheritance selection, exclusions, dependencies and API version filtering.
+- `discovery.py`, `selection.py`, `api_baseline.py`: SDK discovery through tsujikiri, inheritance selection, exclusions, dependencies and API version filtering.
 - `member_scan.py`, `class_codegen.py`, `extensions.py`: QObject extensions, visibility, properties, friend access and exposed bases.
 - `registration_codegen.py`: concrete registration statements selected at generation time.
 - `qt_pipeline.py`: native method bindings, default argument overloads and typed child lookup generated from SDK discovery. Generic templates carry native widget and layout references.

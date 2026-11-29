@@ -654,8 +654,7 @@ class SdkBindings:
                     + "; }"
                 )
                 constructor_types.append(
-                    "((self: any"
-                    + (", " if converted else "")
+                    "(("
                     + ", ".join(f"arg{i}: {value.lua}" for i, value in enumerate(converted))
                     + ") -> _qt_"
                     + native
@@ -664,6 +663,7 @@ class SdkBindings:
                 constructor_arguments.append([value.lua for value in converted])
         if constructors:
             code.append("cls.addConstructor(" + ", ".join(constructors) + ");")
+            code.append(f'publishClassConstructor(L, "{native}");')
         methods: dict[tuple[str, bool], dict[str, tuple[str, str]]] = {}
         for method in sorted(self.methods(native),
                 key=lambda method: -sum(self.enum_type(re.sub(r"\bconst\b|[&]", "", kind).strip(), native) is not None
@@ -760,7 +760,7 @@ class SdkBindings:
                           if not any(len(other) > len(args) and other[:len(args)] == args
                                      and all(kind.endswith("?") for kind in other[len(args):])
                                      for other in constructor_arguments)]
-            fields.append("    __call: " + " & ".join(dict.fromkeys(signatures)) + ",")
+            fields.append("    new: " + " & ".join(dict.fromkeys(signatures)) + ",")
         code.insert(-2, "registration.complete();")
         write(output / f"sdk_{native}.cpp", "\n".join(code) + "\n")
         return (

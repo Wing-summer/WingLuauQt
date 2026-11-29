@@ -403,11 +403,14 @@ def emit_cpp(
                 + namespace_chain(rec["namespaces"])
                 + f".beginClass<{rec['cpp']}>({json.dumps(rec['name'])})"
             )
-        lines.append("    " + chain)
+        lines.extend(["    {", "        auto cls = " + chain + ";"])
         if not rec.get("abstract"):
-            for ctor in rec["constructors"]:
-                types = ", ".join(ctor)
-                lines.append(f"        .addConstructor<void (*)({types})>()")
+            signatures = [f"void (*)({', '.join(ctor)})" for ctor in rec["constructors"]]
+            if signatures:
+                if len(signatures) == 1:
+                    signatures *= 2
+                lines.append(f"        cls.addConstructor<{', '.join(signatures)}>();")
+                lines.append(f"        qtluau::publishClassConstructor(L, {json.dumps(rec['name'])});")
         methods_by_name: dict[str, list[JsonObject]] = {}
         for meth in rec["methods"]:
             if meth["static"]:
@@ -426,17 +429,13 @@ def emit_cpp(
                 continue
             api = "addStaticFunction" if group[0]["static"] else "addFunction"
             casts = ", ".join(method_cast(rec, meth) for meth in group)
-            lines.append(f"        .{api}({json.dumps(name)}, {casts})")
+            lines.append(f"        cls.{api}({json.dumps(name)}, {casts});")
         for prop in rec["properties"]:
             lines.append(
-                f"        .addProperty({json.dumps(prop['name'])}, &{rec['cpp']}::{prop['name']})"
+                f"        cls.addProperty({json.dumps(prop['name'])}, &{rec['cpp']}::{prop['name']});"
             )
-        lines.append("        .endClass()")
-        for _ in rec["namespaces"]:
-            lines.append("        .endNamespace()")
-        lines[-1] += ";"
-        lines.append(f"    qtluau::guardClassMethods<{rec['cpp']}>(L);")
-        lines.append("")
+        lines.append(f"        qtluau::guardClassMethods<{rec['cpp']}>(L);")
+        lines.extend(["        cls.endClass();", "    }", ""])
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -458,14 +457,12 @@ def record_constructor_type(rec: JsonObject) -> str:
         for ctor in rec["constructors"]:
             args = ", ".join(f"arg{i + 1}: {lua_type(t)}" for i, t in enumerate(ctor))
             signatures.append(f"(({args}) -> {lua_type_name(rec['cpp'])})")
-    fields: list[str] = []
+    fields = ["new: " + " & ".join(signatures)] if signatures else []
     for method in rec["methods"]:
         if method["static"]:
             args = ", ".join(f"arg{i + 1}: {lua_type(t)}" for i, t in enumerate(method["params"]))
             fields.append(f"{method['name']}: ({args}) -> {lua_type(method['return'])}")
-    if fields:
-        signatures.append("{ " + ", ".join(fields) + " }")
-    return " & ".join(signatures) if signatures else "{}"
+    return "{ " + ", ".join(fields) + " }" if fields else "{}"
 
 
 def emit_namespace_tree(records: list[JsonObject]) -> str:

@@ -3,7 +3,8 @@
 -- See LICENSE in the project root for license information.
 
 assert(qt.QPushButton ~= nil)
-assert(not pcall(function() qt.QPushButton() end), "zero-argument constructor exclusion was ignored")
-local button = qt.QPushButton("text constructor remains available")
+assert(not pcall(qt.QPushButton, "class table is not callable"))
+assert(not pcall(function() qt.QPushButton.new() end), "zero-argument constructor exclusion was ignored")
+local button = qt.QPushButton.new("text constructor remains available")
 assert(button:text() == "text constructor remains available")
 print("default constructor exclusion assertions passed")

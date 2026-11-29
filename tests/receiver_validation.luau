@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: BSD-3-Clause
 -- See LICENSE in the project root for license information.
 
-local w = qt.QWidget()
+local w = qt.QWidget.new()
 local function rejects(f)
     local ok, message = pcall(f)
     assert(not ok, "invalid receiver was accepted")
@@ -18,10 +18,10 @@ rejects(function() w.resize(10, 20) end)
 local text = ustring("valid")
 rejects(function() text.length() end)
 rejects(function() text.length(nil) end)
-local color = qt.QColor()
+local color = qt.QColor.new()
 rejects(function() color.red() end)
 rejects(function() color.red(nil) end)
-local button = qt.QPushButton("generated")
+local button = qt.QPushButton.new("generated")
 rejects(function() button.is_flat() end)
 rejects(function() button.set_flat(true) end)
 button:set_flat(true)

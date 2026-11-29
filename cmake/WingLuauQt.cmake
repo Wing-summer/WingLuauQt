@@ -154,7 +154,7 @@ function(wingluauqt_deploy_modules)
     cmake_policy(SET CMP0174 NEW)
   endif()
   cmake_parse_arguments(PARSE_ARGV 0 ARG ""
-    "TARGET;DEPLOY_TARGET;SOURCE_DIR;GENERATOR;DEPLOY_DIR;PATH_DEFINE" "EXTRA_FILES;PUBLIC_MODULES")
+    "TARGET;DEPLOY_TARGET;SOURCE_DIR;GENERATOR;DEPLOY_DIR;PATH_DEFINE" "EXTRA_FILES")
   if(ARG_UNPARSED_ARGUMENTS OR ARG_KEYWORDS_MISSING_VALUES OR
      NOT ARG_TARGET OR NOT TARGET "${ARG_TARGET}" OR NOT ARG_DEPLOY_TARGET OR
      NOT ARG_SOURCE_DIR OR NOT ARG_GENERATOR)
@@ -199,13 +199,9 @@ function(wingluauqt_deploy_modules)
 
   find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
   set(_stage "${CMAKE_CURRENT_BINARY_DIR}/${ARG_DEPLOY_TARGET}-stage")
-  set(_module_args)
-  foreach(_module IN LISTS ARG_PUBLIC_MODULES)
-    list(APPEND _module_args --public-module "${_module}")
-  endforeach()
   add_custom_target("${ARG_DEPLOY_TARGET}" ALL
     COMMAND "${Python3_EXECUTABLE}" "${_generator}" --source "${_source}"
-      --output "${_stage}" --deploy "${_runtime_dir}" ${_module_args}
+      --output "${_stage}" --deploy "${_runtime_dir}"
     ${_copy_extras}
     DEPENDS "${_generator}" ${_extra_files}
     VERBATIM)

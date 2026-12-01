@@ -162,14 +162,22 @@ struct LuaCodec<T, std::enable_if_t<std::is_arithmetic_v<T>>> {
             }
             if constexpr (std::is_integral_v<T>) {
                 if (std::floor(number) != number ||
-                    std::abs(number) > static_cast<double>(MaxSafeInteger) ||
-                    static_cast<long double>(number) <
-                        std::numeric_limits<T>::lowest() ||
-                    static_cast<long double>(number) >
-                        std::numeric_limits<T>::max()) {
+                    std::abs(number) > static_cast<double>(MaxSafeInteger)) {
                     throw std::invalid_argument(
                         "Container integer is out of range or not exact");
                 }
+                const auto integer = qint64(number);
+                if constexpr (std::is_signed_v<T>) {
+                    if (integer >= std::numeric_limits<T>::lowest() &&
+                        integer <= std::numeric_limits<T>::max()) {
+                        return T(integer);
+                    }
+                } else if (integer >= 0 &&
+                           quint64(integer) <= std::numeric_limits<T>::max()) {
+                    return T(integer);
+                }
+                throw std::invalid_argument(
+                    "Container integer is out of range or not exact");
             } else if (std::abs(static_cast<long double>(number)) >
                        std::numeric_limits<T>::max()) {
                 throw std::invalid_argument("Container number is out of range");

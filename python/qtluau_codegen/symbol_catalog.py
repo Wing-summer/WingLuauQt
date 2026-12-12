@@ -154,7 +154,9 @@ def emit_symbol_catalog(
             display_names.setdefault(name, module + "." + name)
     for name in types:
         if not name.startswith("__WingLuauQt"):
-            display_names.setdefault(name, name)
+            # Qt dependencies without a public constructor still occur in signatures.
+            fallback = name.removeprefix("_qt_") if name.startswith("_qt_Q") else name
+            display_names.setdefault(name, fallback)
 
     def display_signature(source: str) -> str:
         """Render generated type references while preserving singleton literals."""

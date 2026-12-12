@@ -60,6 +60,18 @@ class SymbolDisplayTests(unittest.TestCase):
             if module != "qt":
                 self.assertNotIn('"qt.QWidget"', pages)
 
+    def test_dependency_without_constructor(self) -> None:
+        files = DefinitionFiles()
+        emit_symbol_catalog(
+            {"_qt_QObject": "type _qt_QObject = {}", "_qt_QSocket": "type _qt_QSocket = {}"},
+            {"network": "{ socket: { new: ((parent: _qt_QObject?) -> _qt_QSocket) } }"},
+            {"network"}, [], files, "Probe", {})
+        names = json.loads(files.sources["Probe_symbols.json"])["type_display_names"]
+        self.assertEqual(names["_qt_QObject"], "QObject")
+        pages = "\n".join(files.sources.values())
+        self.assertIn("parent: QObject?) -> network.socket", pages)
+        self.assertNotIn("parent: _qt_QObject", pages)
+
     def test_global_alias_precedes_required_module(self) -> None:
         """Keep global type aliases readable when a required module shares them."""
         files = DefinitionFiles()

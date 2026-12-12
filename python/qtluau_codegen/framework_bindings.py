@@ -20,7 +20,7 @@ from .exclusions import excluded_method
 from .extensions import identifier, write
 from .function_naming import snake_case
 from .models import JsonObject, NativeMethod, object_field, object_list_field, string_list_field
-from .module_policy import qt_namespace, requires_module
+from .module_policy import KEYWORDS, qt_namespace, requires_module
 from .signal_codegen import signal_connector
 from .type_mapping import mapped_type
 from .type_policy import common_types
@@ -167,9 +167,6 @@ class SdkBindings:
         if spelling.strip() in {"const char *", "const char*"} and not result:
             return Conversion("QtArgument<QString>", f"string | {self.string_type}",
                               "{expr}.value.toUtf8().constData()", "{expr}")
-        if result and bare == "QString" and self.config.get("_ustring_results"):
-            return Conversion("QString", self.string_type, "{expr}",
-                              "luabridge::LuaRef(L, QtValueRef<QString>({expr}))")
         if "&" in spelling and not spelling.startswith("const "):
             backend = BACKENDS.get(bare, {}).get("cpp_type", bare)
             if (
@@ -209,18 +206,12 @@ class SdkBindings:
             domain = sorted(set(SDK_ENUMS[enum].values())) if not result else []
             cpp = f"QtArgument<{enum}" + (", " + ", ".join(str(value) for value in domain) if domain else "") + ">"
             return Conversion(cpp, "number", "{expr}.value", "static_cast<int>({expr})")
-        views = {
-            "QStringView": "QString",
-            "QAnyStringView": "QString",
-            "QByteArrayView": "QByteArray",
-        }
-        if bare in views:
-            native = views[bare]
+        if bare == "QByteArrayView":
             return Conversion(
-                f"QtArgument<{native}>",
+                "QtArgument<QByteArray>",
                 "string",
-                bare + "({expr}.value)",
-                "qtToLua(L, {expr}.to" + ("String" if native == "QString" else "ByteArray") + "())",
+                "QByteArrayView({expr}.value)",
+                "qtToLua(L, {expr}.toByteArray())",
             )
         base = mapped_type(spelling)
         returned = mapped_type(spelling, True)
@@ -233,7 +224,7 @@ class SdkBindings:
             lua_type = text(annotation, "result" if result else "argument", chosen[1])
             return Conversion(
                 chosen[0],
-                f"string | {self.string_type}" if bare == "QString" and not result else lua_type,
+                re.sub(r"\bustring\b", self.string_type, lua_type),
                 base[2] if base else "{expr}",
                 returned[2] if returned else "{expr}",
             )
@@ -693,9 +684,11 @@ class SdkBindings:
             )
         if signal_signatures:
             instance.append("    connect: " + " & ".join("(" + signature + ")" for signature in signal_signatures)
-                            + f" & ((self: _qt_{native}, signal: string, callback: (...any) -> ()) -> ()),")
+                            + f" & ((self: _qt_{native}, signal: string | {self.string_type}, callback: (...any) -> ()) -> ()),")
             code.append(f"registerSignalConnector(L, &{native}::staticMetaObject, &connect_sdk_{native});")
         for (name, static), overloads in methods.items():
+            if name in KEYWORDS:
+                name += "_"
             code.append(
                 f'cls.add{"Static" if static else ""}Function("{name}", '
                 + ", ".join(value[0] for value in overloads.values())
@@ -777,7 +770,10 @@ def emit_framework_bindings(
     qt_module = qt_namespace(config)
     selected = string_list_field(config, "framework_bindings")
     configured_modules = object_field(object_field(config, "sdk_bindings"), "modules")
-    if not selected and not configured_modules:
+    qt_objects = string_list_field(object_field(config, "qt"), "objects")
+    if not selected and not configured_modules and not qt_objects and not object_field(
+        object_field(config, "sdk_bindings"), "enum_namespaces"
+    ):
         for key in ("_sdk_types", "_sdk_public_types", "_sdk_module_types"):
             config.pop(key, None)
         for stale in (output / "custom").glob("sdk_*.cpp"):
@@ -837,7 +833,7 @@ def emit_framework_bindings(
             providers[module] = owner, methods[0]
             native = methods[0]["result"].replace("*", "").strip()
             roots.setdefault(native, {})
-    for native in string_list_field(config, "_sdk_required_types"):
+    for native in [*qt_objects, *string_list_field(config, "_sdk_required_types")]:
         roots.setdefault(native, {})
     todo = list(roots)
     while todo:
@@ -998,7 +994,7 @@ def emit_framework_bindings(
     metadata.append(make_entry("registerFrameworkSdk", ""))
     metadata.append(make_entry("registerFrameworkQtSdk", qt_module))
     for module, rule in functions.items():
-        emitter = SdkBindings(dict(config, _ustring_results=rule.get("qstring_result") == "ustring"))
+        emitter = SdkBindings(config)
         symbol = "registerSdkModule_" + identifier(module)
         metadata.append(make_entry(symbol, module))
         source[0:0] = [f"#include <{header}>" for header in string_list_field(rule, "headers")]
@@ -1023,6 +1019,8 @@ def emit_framework_bindings(
         definitions[module] = f"declare {module}: {{\n" + "\n".join(fields) + "\n}\n"
     for owner in namespace_rules:
         rule = object_field(namespace_rules, owner)
+        if not rule:
+            continue
         module = text(rule, "module")
         alias = identifier(text(rule, "alias"))
         table = module_tables.setdefault(module, {})

@@ -220,6 +220,10 @@ template <class Enum> struct LuaCodec<QFlags<Enum>> {
         return LuaCodec<typename Flags::Int>::write(L, value.toInt());
     }
 };
+template <> struct LuaCodec<std::string> {
+  static std::string read(const luabridge::LuaRef &value);
+  static luabridge::LuaRef write(lua_State *L, const std::string &value);
+};
 template <> struct LuaCodec<QString> {
   static QString read(const luabridge::LuaRef &value);
   static luabridge::LuaRef write(lua_State *L, const QString &value);

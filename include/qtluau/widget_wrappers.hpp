@@ -68,9 +68,11 @@ public:
       guard_ = std::move(guard);
   }
   std::function<void()> accessGuard() const { return guard_; }
-  void connect(const std::string &signal, luabridge::LuaRef callback);
-  luabridge::LuaRef property(const std::string &name, lua_State *L) const;
-  bool setProperty(const std::string &name, const luabridge::LuaRef &value);
+  void connect(const QtArgument<std::string> &signal, luabridge::LuaRef callback);
+  void connectQueued(const QtArgument<std::string> &signal,
+                     luabridge::LuaRef callback);
+  luabridge::LuaRef property(const QtArgument<std::string> &name, lua_State *L) const;
+  bool setProperty(const QtArgument<std::string> &name, const luabridge::LuaRef &value);
 
 protected:
   std::shared_ptr<WidgetLifetime> lifetime_;

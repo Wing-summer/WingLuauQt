@@ -23,13 +23,17 @@ class ValueMethod:
     arguments: list[tuple[str, str, str]]
     #: Converted result spellings, Luau type and expression.
     result: tuple[str, str, str]
+    #: Optional binding name when the same native call has a second representation.
+    alias: str | None = None
 
     def definition(self, owner: str) -> Method:
         """Return a Luau method signature with same-value input support."""
         return (
-            self.native["name"],
+            self.alias or self.native["name"],
             [
-                (f"arg{i}", "string | $self" if owner in self.native["args"][i] else arg[1])
+                (f"arg{i}", "string | $self" if owner == re.sub(
+                    r"\bconst\b|[&\s]", "", self.native["args"][i]
+                ) else arg[1])
                 for i, arg in enumerate(self.arguments)
             ],
             self.result[1],
@@ -69,7 +73,7 @@ def value_methods(name: str, record: NativeClass) -> list[ValueMethod]:
         native_result = re.sub(r"\bconst\b|\s", "", method["result"])
         returned = mapped_type(method["result"], True)
         if native_result in {name + "&", name + "&&"}:
-            returned = ("void", "()", "{expr}")
+            returned = mapped_type(name, True) if name == "QString" else ("void", "()", "{expr}")
         elif native_result == "QChar":
             returned = ("std::string", "string", "toUtf8String(QString({expr}))")
         elif native_result == "char":
@@ -88,4 +92,13 @@ def value_methods(name: str, record: NativeClass) -> list[ValueMethod]:
                 continue
             signatures.add(signature)
             result.append(ValueMethod(method, checked, returned))
+            if name == "QString" and method["name"] == "toUtf8" and not checked:
+                result.append(ValueMethod(
+                    method, [], ("QtValueRef<QByteArray>", "bytearray",
+                                 "QtValueRef<QByteArray>({expr})"), "to_bytearray"
+                ))
+            if name == "QString" and signature == ("compare", ("QtArgument<QString>",)):
+                result.append(ValueMethod(
+                    method, checked, ("bool", "boolean", "{expr} == 0"), "equals"
+                ))
     return result

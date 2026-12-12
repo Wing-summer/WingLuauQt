@@ -10,6 +10,8 @@
 #include <string>
 #include <utility>
 namespace qtluau {
+template <class T, auto... Values> struct QtArgument;
+
 std::string toUtf8String(QAnyStringView value);
 QString toQString(QAnyStringView value);
 QString decodeNativeString(const std::string &value, QString *);

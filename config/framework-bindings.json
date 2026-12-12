@@ -45,7 +45,6 @@
             "qEnvironmentVariableIsEmpty": "is_environment_var_empty",
             "qEnvironmentVariableIntValue": "read_environment_var_int"
           },
-          "qstring_result": "ustring",
           "headers": [
             "QtCore/qtenvironmentvariables.h"
           ]

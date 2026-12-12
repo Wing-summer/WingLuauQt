@@ -4,6 +4,8 @@
 
 #ifndef WINGLUAUQT_TESTS_FIXTURES_EXTENSIONS_API_HPP
 #define WINGLUAUQT_TESTS_FIXTURES_EXTENSIONS_API_HPP
+#include <string>
+
 #include <QObject>
 #include <QDialog>
 #include <QString>
@@ -16,6 +18,7 @@ public:
 private slots:
     QString echo(const QString &text) { return text + QStringLiteral("!"); }
     QString echoView(QAnyStringView text) { return text.toString(); }
+    std::string echoUtf8(const std::string &text) { return text; }
     int add(int a, int b) { return a + b; }
     QVariant roundtrip(QVariant value) { return value; }
     QMap<QString, QVariant> identityMap(QMap<QString, QVariant> value) { return value; }

@@ -21,6 +21,7 @@ def _type(spelling: str, parameter: str = "") -> str:
         "int": "number",
         "double": "number",
         "std::string": "string",
+        "QtArgument<std::string>": "string | ustring",
     }
     if kind in primitives:
         return primitives[kind]

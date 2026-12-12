@@ -460,7 +460,16 @@ def definitions(entries: list[JsonObject]) -> str:
              str(method["result"]))
             for method in object_list_field(entry, "methods")
         ]
-        fields = [(str(prop["name"]), str(prop["type"])) for prop in object_list_field(entry, "properties")]
+        fields: list[tuple[str, str]] = []
+        for prop in object_list_field(entry, "properties"):
+            property_name, read_type = str(prop["name"]), str(prop["type"])
+            write_type = str(prop.get("write_type", read_type))
+            if property_name in KEYWORDS or (read_type == write_type and not prop.get("readonly")):
+                fields.append((property_name, read_type))
+                continue
+            fields.append(("read " + property_name, read_type))
+            if not prop.get("readonly"):
+                fields.append(("write " + property_name, write_type))
         lines.append(class_definition(alias, methods,
                      "_qt_QWidget" if entry["base"] == "QWidget" else None, fields))
         constructor = constructor_table([f"(() -> {alias})"] if entry["constructible"] else [])

@@ -49,8 +49,7 @@ class SdkAdapterTests(unittest.TestCase):
         """Apply configured common aliases to SDK arguments and native results."""
         for enabled, expected in [(True, "textvalue"), (False, "_qtluau_ustring")]:
             generator = SdkBindings({"common": {"types": {
-                "QString": {"alias": "textvalue", "enabled": enabled}}},
-                "_ustring_results": True})
+                "QString": {"alias": "textvalue", "enabled": enabled}}}})
             for spelling in ("QString", "const char *"):
                 argument = generator.conversion(spelling, "QSandboxDevice")
                 self.assertIsNotNone(argument)

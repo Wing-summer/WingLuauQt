@@ -26,19 +26,22 @@ QString、QByteArray、QVariant 的适配器有默认策略；其他显式配置
 
 ## QString、ustring 与 Luau string
 
-QString 继续注册为 `ustring`，其 userdata 接口保持不变，且 `qt.QString == ustring`。列表、映射容器不注册别名的规则不影响 QString。
+`QString` 返回 `ustring`，`std::string` 返回 Luau `string`。`QString` 和文本 `std::string` 参数都接受 `string | ustring`。两种类型间按 UTF-8 转换，Luau `string` 直接传入 `std::string` 时保留原始字节。默认情况下 `qt.QString == ustring`。启用 `QString` 的 `__concat` 后，`string` 和 `ustring` 可以用 `..` 双向拼接，返回 Luau `string`。
 
 ```lua
 local source = "你好😀"
 local text = ustring(source)          -- Luau string 按 UTF-8 解码为 QString
 local result: string = text:to_utf8()  -- QString 编码为 UTF-8 Luau string
+local bytes: bytearray = text:to_bytearray()  -- QString 编码为 UTF-8 字节数组
 assert(result == source)
 local copy = ustring(text)            -- 复制已有 ustring
 ```
 
 有效 UTF-8 文本中的内嵌零字符也能保留。QString/ustring 的长度按 UTF-16 代码单元计算，Luau string 的 `#` 按字节计算，两者长度不必相同。任意二进制数据使用 QByteArray/bytearray。
 
-现有字符串返回接口继续按其已生成的签名返回；需要 `ustring` 时显式调用构造函数，需要 Luau string 时调用 `to_utf8()`。这不会自动为 ustring 增加 Luau string 库的全部操作。
+将 Qt 文本存为字节时使用 `to_bytearray()`；调用 Luau 字符串库时使用 `to_utf8()`。两者都保留内嵌零字符。
+
+`text:equals(other)` 接受 UTF-8 `string` 或 `ustring`，返回区分大小写的内容比较结果。
 
 ## 容器与迭代
 
@@ -106,6 +109,10 @@ QVariant 包装提供 `is_valid()`、`is_null()`、`type_name()`、`to_value()`�
 ## Type policy summary
 
 Use canonical Qt type names under `common.types` for aliases, enabled state and method selection. QString remains `ustring` with explicit UTF-8 conversion. Ordinary lists and maps convert to detached Luau tables; C++ iterators and container aliases are not exposed. Naming follows the configured native or snake_case policy.
+
+Native `QString` results return `ustring`. Native `std::string` results return Luau `string`. Parameters bound as `QString` or text `std::string` accept `string | ustring` and use UTF-8 when converting between the two. A Luau `string` passed directly to `std::string` preserves its original bytes. Use `to_bytearray()` for UTF-8 bytes and `to_utf8()` at a Lua string API boundary. Dynamically unpacked QVariant values retain their documented mapping.
+
+With `QString.__concat` enabled, `..` concatenates `string` and `ustring` in either order and returns a Luau `string`. Use `text:equals(other)` for case-sensitive comparison with a UTF-8 `string` or another `ustring`.
 
 QVariant preserves explicit native types when boxed. Null elements use the shared sentinel. Containers reject cycles, unsupported keys and unsupported userdata, and have depth/value limits. Common registration supplies `int64` / `uint64` userdata. Native integers outside the safe number range retain all 64 bits across QVariant and typed-container conversions.
 

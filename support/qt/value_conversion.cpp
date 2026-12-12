@@ -128,32 +128,35 @@ QVariant read(lua_State *L, int index, ReadContext &context, int depth) {
       return QVariant::fromValue<qlonglong>(value);
     }
     auto value = luabridge::LuaRef::fromStack(L, index);
-    if (auto box = value.cast<VariantBox>()) {
-      return box->value;
+    if (value.isInstance<VariantBox>()) {
+      return value.unsafe_cast<VariantBox>().value;
     }
-    if (auto text = value.cast<QtValueRef<QString>>()) {
-      return text->value();
+    if (value.isInstance<QtValueRef<QString>>()) {
+      return value.unsafe_cast<QtValueRef<QString>>().value();
     }
-    if (auto bytes = value.cast<QtValueRef<QByteArray>>()) {
-      return bytes->value();
+    if (value.isInstance<QtValueRef<QByteArray>>()) {
+      return value.unsafe_cast<QtValueRef<QByteArray>>().value();
     }
-    if (auto color = value.cast<QColor>()) {
-      return QVariant::fromValue(*color);
+    if (value.isInstance<QColor>()) {
+      return QVariant::fromValue(value.unsafe_cast<QColor>());
     }
-    if (auto font = value.cast<QFont>()) {
-      return QVariant::fromValue(*font);
+    if (value.isInstance<QFont>()) {
+      return QVariant::fromValue(value.unsafe_cast<QFont>());
     }
-    if (auto object = value.cast<QObjectRef>()) {
+    if (value.isInstance<QObjectRef>()) {
+        const auto object = value.unsafe_cast<QObjectRef>();
         return QVariant::fromValue(QObjectValue{
-            object->get(), object->accessGuard(), object->isReadOnly()});
+            object.get(), object.accessGuard(), object.isReadOnly()});
     }
-    if (auto widget = value.cast<QtWidgetRef>()) {
+    if (value.isInstance<QtWidgetRef>()) {
+        const auto widget = value.unsafe_cast<QtWidgetRef>();
         return QVariant::fromValue(
-            QObjectValue{widget->get(), widget->accessGuard(), false});
+            QObjectValue{widget.get(), widget.accessGuard(), false});
     }
-    if (auto layout = value.cast<QtLayoutRef>()) {
+    if (value.isInstance<QtLayoutRef>()) {
+        const auto layout = value.unsafe_cast<QtLayoutRef>();
         return QVariant::fromValue(
-            QObjectValue{layout->get(), layout->accessGuard(), false});
+            QObjectValue{layout.get(), layout.accessGuard(), false});
     }
     break;
   }
@@ -360,6 +363,21 @@ luabridge::LuaRef LuaCodec<QByteArray>::write(lua_State *L,
   return luabridge::LuaRef(L, std::string(value.constData(), value.size()));
 }
 
+std::string LuaCodec<std::string>::read(const luabridge::LuaRef &value) {
+  if (value.isString()) {
+    return value.unsafe_cast<std::string>();
+  }
+  if (auto text = value.cast<QtValueRef<QString>>()) {
+    return toUtf8String(text->native());
+  }
+  throw std::invalid_argument("Expected string or ustring");
+}
+
+luabridge::LuaRef LuaCodec<std::string>::write(lua_State *L,
+                                             const std::string &value) {
+  return luabridge::LuaRef(L, value);
+}
+
 QString LuaCodec<QString>::read(const luabridge::LuaRef &value) {
   if (value.isString()) {
     return toQString(value.unsafe_cast<std::string>());
@@ -371,6 +389,6 @@ QString LuaCodec<QString>::read(const luabridge::LuaRef &value) {
 }
 
 luabridge::LuaRef LuaCodec<QString>::write(lua_State *L, const QString &value) {
-  return luabridge::LuaRef(L, toUtf8String(value));
+  return luabridge::LuaRef(L, QtValueRef<QString>(value));
 }
 } // namespace qtluau

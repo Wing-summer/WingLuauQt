@@ -185,7 +185,7 @@ def initialize(classes: dict[str, NativeClass] | None = None) -> None:
     for _name in sorted(WIDGET_NATIVE_NAMES):
         if "QWidget" in _ancestors(_name):
             WIDGETS["QWidget"]["methods"].append(
-                ("findChild" + _name[1:], [("objectName", "string")], "_qt_" + _name)
+                ("findChild" + _name[1:], [("objectName", "string | ustring")], "_qt_" + _name)
             )
 
     OBJECT_POINTERS.update(name for name in _native if "QObject" in _ancestors(name))

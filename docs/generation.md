@@ -15,6 +15,8 @@ wingluauqt-project --config examples/bindings.json --out build/example-project
 - `qt.discovery.bases`: inheritance roots, including indirect descendants / 基类及其间接派生类。
 - `qt.discovery.blacklist`: class-name patterns, applied before dependency closure / 依赖闭包前的类名排除模式。
 - `qt.discovery.dependencies`: transitive supported signature dependencies / 递归收集受支持签名的依赖。
+- `qt.objects`: non-widget QObject subclasses such as `QTextDocument`. Widget methods retain their concrete pointer types. / 为 `QTextDocument` 等非控件 QObject 子类生成绑定，控件方法保留具体指针类型。
+- `sdk_bindings.enum_namespaces`: use `"Qt": {}` to expose SDK constants under `qt.Qt` without an additional module alias. / 配置 `"Qt": {}` 后可通过 `qt.Qt` 访问 SDK 枚举，无需额外模块别名。
 - `qt.widgets.include` and `extra_types`: explicit additions such as layouts / 补充布局等类型，不用于枚举所有按钮。
 - `exclude.classes` and `exclude.members`: class and member restrictions / 类及成员排除。
 

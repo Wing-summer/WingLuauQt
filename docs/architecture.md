@@ -44,9 +44,9 @@ CTest 覆盖生成注册、接收者错误、排除规则、定义、扩展、�
 
 ## Signals / 信号
 
-Widgets and borrowed QObject values expose `connect(signal, callback)`. Use a Qt signal name or its full signature for overloaded signals, for example `button:connect("clicked", function() end)`. The current bridge invokes callbacks without signal arguments. QObject references check deletion and thread affinity; callbacks are released before the Luau state closes.
+Widgets and borrowed QObject values expose `connect(signal, callback)`. Use a Qt signal name or its full signature for overloaded signals, for example `button:connect("clicked", function() end)`. Widget callbacks receive no arguments. Use `editor:connect_queued("text_changed", update_length)` to defer a widget callback until the Qt event loop runs. Destroying the widget cancels pending deliveries. QObject references check deletion and thread affinity; callbacks are released before the Luau state closes.
 
-控件与借用的 QObject 值提供 connect(signal, callback)。使用 Qt 信号名称，重载信号则使用完整签名，例如 button:connect("clicked", function() end)。当前桥接调用回调时不传信号参数；对象引用检查删除状态及线程，回调在 Luau 状态关闭前释放。
+控件与借用的 QObject 值提供 connect(signal, callback)。使用 Qt 信号名称，重载信号则使用完整签名，例如 button:connect("clicked", function() end)。控件回调不接收信号参数。使用 `editor:connect_queued("text_changed", update_length)` 可将控件回调推迟到 Qt 事件循环处理，销毁控件会取消待处理的回调。对象引用检查删除状态及线程，回调在 Luau 状态关闭前释放。
 
 `luau_definitions.py` adapts selected, already-mapped signatures to tsujikiri's public TIR and built-in `luau` format. It does not reparse headers or copy the upstream template. `module_definitions.py` retains overload intersections while partitioning nominal types and module globals.
 

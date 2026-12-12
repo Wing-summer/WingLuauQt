@@ -63,11 +63,11 @@ int constructVariant(lua_State *L) {
     }
     auto input = lua_gettop(L) ? luabridge::LuaRef::fromStack(L, 1)
                                : luabridge::LuaRef(L);
-    if (lua_gettop(L) == 2 && lua_type(L, 2) != LUA_TSTRING) {
-      throw std::invalid_argument("QVariant type name must be a string");
+    std::string type;
+    if (lua_gettop(L) == 2 && !lua_isnil(L, 2)) {
+      type = qtFromLua<std::string>(luabridge::LuaRef::fromStack(L, 2));
     }
-    VariantBox box{
-        requestedVariant(input, lua_gettop(L) == 2 ? lua_tostring(L, 2) : "")};
+    VariantBox box{requestedVariant(input, type)};
     const auto result = luabridge::Stack<VariantBox>::push(L, box);
     if (!result) {
       throw std::invalid_argument(result.message());

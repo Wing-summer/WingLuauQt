@@ -154,11 +154,7 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
             if method.startswith("findChild") and returns.startswith("_qt_"):
                 target = returns.removeprefix("_qt_")
                 target_cpp = BACKENDS[target]["cpp_type"]
-                code = f'[](const QtWidgetRef &self, const std::string &name) {{ auto *child = self.get()->findChild<{target} *>(toQString(name)); if (!child) throw std::runtime_error("No child of the requested type and name"); return {target_cpp}(child, false); }}'
-            elif name in VALUE_TYPES and returns == "string" and not params:
-                code = f"[](const {cpp} &self) {{ return toUtf8String(self.{native}()); }}"
-            elif name in VALUE_TYPES and len(params) == 1 and params[0][1] == "string":
-                code = f"[]({cpp} &self, const std::string &text) {{ self.{native}(toQString(text)); }}"
+                code = f'[](const QtWidgetRef &self, const QtArgument<QString> &name) {{ auto *child = self.get()->findChild<{target} *>(name.value); if (!child) throw std::runtime_error("No child of the requested type and name"); return {target_cpp}(child, false); }}'
             elif (
                 len(params) == 1
                 and params[0][1] in {"string", "string | $self"}
@@ -208,10 +204,11 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
         native_groups: dict[str, list[str]] = {}
         for value_method in COMMON_NATIVE_METHODS[name]:
             method = value_method.native
-            if method_enabled(name, method["name"]) and not excluded_method(
+            binding_name = value_method.alias or method["name"]
+            if method_enabled(name, binding_name) and not excluded_method(
                 members, name, method["name"], method["args"]
-            ):
-                native_groups.setdefault(method["name"], []).append(value_method.lambda_code(cpp))
+            ) and not excluded_method(members, name, binding_name, method["args"]):
+                native_groups.setdefault(binding_name, []).append(value_method.lambda_code(cpp))
         for method_name, overloads in native_groups.items():
             common.append(f'cls.addFunction("{method_name}", ' + ", ".join(overloads) + ");")
         type_config = object_field(object_field(object_field(config, "common"), "types"), name)
@@ -222,6 +219,14 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
                           and not excluded_method(members, name, method.native["name"], method.native["args"])]
             if len(candidates) != 1 or candidates[0].result[1] != "string":
                 raise ValueError(f"Metamethod {name}.{metamethod} needs one scanned string conversion")
+            if name == "QString" and metamethod == "__concat":
+                common.append(
+                    f'cls.addFunction("__concat", [](const {cpp} &left, QtArgument<std::string> right) '
+                    f'{{ return left.native().{target}() + right.value; }}, '
+                    f'[](const std::string &left, const {cpp} &right) '
+                    f'{{ return left + right.native().{target}(); }});'
+                )
+                continue
             common.append(f'cls.addFunction("{metamethod}", {candidates[0].lambda_code(cpp)});')
         common.extend(["guardClassMethods(L, cls);", "cls.endClass();", "}"])
     common.extend(
@@ -318,11 +323,7 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
             params = ", ".join(f"{arg[0]} arg{i}" for i, arg in enumerate(checked))
             values = ", ".join(arg[2].format(expr=f"arg{i}") for i, arg in enumerate(checked))
             call = f"self.{method['name']}({values})"
-            expression = (
-                f"toUtf8String({call})"
-                if method["result"] == "QString"
-                else result[2].format(expr=call)
-            )
+            expression = result[2].format(expr=call)
             state = ", lua_State *L" if "qtToLua" in expression else ""
             receiver = ("const " if method["const"] else "") + name + " &self"
             body = ("" if result[0] == "void" else "return ") + expression + ";"
@@ -422,8 +423,8 @@ def emit_registrations(config: JsonObject, out: pathlib.Path, namespace: str = "
         code.extend(
             [
                 f'auto uiNamespace = luabridge::getGlobalNamespace(L).beginNamespace("{module}");',
-                'uiNamespace.addFunction("loadUiWidgetXml", &::qtluau::detail::loadUiXml);',
-                f'uiNamespace.addFunction("loadUiWidgetFile", [roots = QStringList{qt_list(string_list_field(ui, "allowed_roots"))}](const std::string &path) {{ return ::qtluau::detail::loadUiFile(path, roots); }});',
+                'uiNamespace.addFunction("loadUiWidgetXml", [](const QtArgument<std::string> &xml) { return ::qtluau::detail::loadUiXml(xml.value); });',
+                f'uiNamespace.addFunction("loadUiWidgetFile", [roots = QStringList{qt_list(string_list_field(ui, "allowed_roots"))}](const QtArgument<std::string> &path) {{ return ::qtluau::detail::loadUiFile(path.value, roots); }});',
                 "uiNamespace.endNamespace();",
             ]
         )

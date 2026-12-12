@@ -8,7 +8,8 @@
           "*"
         ],
         "metamethods": {
-          "__tostring": "toStdString"
+          "__tostring": "toStdString",
+          "__concat": "toStdString"
         }
       },
       "QByteArray": {

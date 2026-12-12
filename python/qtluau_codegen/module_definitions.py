@@ -10,7 +10,7 @@ import re
 from .declaration_tables import callable_tables, merge_namespace_declarations
 from .definition_graph import DefinitionFiles, partition
 from .extensions import definitions
-from .models import JsonObject
+from .models import JsonObject, object_field
 from .module_policy import qt_namespace
 from .symbol_catalog import emit_symbol_catalog
 
@@ -146,6 +146,13 @@ def module_definitions(
     for value in modules[""]:
         match = VALUE.fullmatch(value)
         globals_.append(f"declare {match[1]}: {aliases[match[1]]}" if match else references(value))
+    lsp = object_field(naming_config or {}, "lsp")
+    for name, target in object_field(lsp, "type_aliases").items():
+        if name in all_types or not re.fullmatch(r"[A-Za-z_]\w*", name):
+            raise ValueError("Invalid or duplicate public type alias: " + name)
+        if not isinstance(target, str) or not target.strip() or "\n" in target:
+            raise ValueError("Invalid public type expression for " + name)
+        globals_.append(f"export type {name} = {target}")
     entries = {module: f"return (nil :: any) :: {aliases[module]}"
                for module in modules if module}
     bundle = files if files is not None else DefinitionFiles()

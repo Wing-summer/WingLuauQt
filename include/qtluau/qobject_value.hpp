@@ -4,6 +4,7 @@
 #ifndef QTLUAU_INCLUDE_QTLUAU_QOBJECT_VALUE_HPP
 #define QTLUAU_INCLUDE_QTLUAU_QOBJECT_VALUE_HPP
 #include "qtluau/bindings.hpp"
+#include "qtluau/value_ref.hpp"
 #include <QObject>
 #include <QPointer>
 #include <QThread>
@@ -36,9 +37,9 @@ public:
     if (lifetime_->readOnly) { throw std::runtime_error("Qt object is read-only"); }
   }
   void releaseOwnership() { requireWritable(); lifetime_->owned = false; }
-  void connect(const std::string &signal, luabridge::LuaRef callback);
-  luabridge::LuaRef property(const std::string &name, lua_State *L) const;
-  bool setProperty(const std::string &name, const luabridge::LuaRef &value);
+  void connect(const QtArgument<std::string> &signal, luabridge::LuaRef callback);
+  luabridge::LuaRef property(const QtArgument<std::string> &name, lua_State *L) const;
+  bool setProperty(const QtArgument<std::string> &name, const luabridge::LuaRef &value);
 
 private:
   struct Lifetime {

@@ -264,6 +264,7 @@ def generate(
         exported.add("QLayout")
 
     closure = set(exported)
+    sdk_objects = set(string_list_field(object_field(config, "qt"), "objects"))
     type_ref = re.compile(r"_qt_([A-Za-z_][A-Za-z0-9_]*)")
     pending = list(closure)
     while pending:
@@ -279,6 +280,8 @@ def generate(
             if not isinstance(signature, str):
                 continue
             for referenced in type_ref.findall(signature):
+                if referenced in sdk_objects and referenced not in metadata:
+                    continue
                 if referenced not in metadata:
                     raise ValueError(
                         f"{item} references a type without Definition metadata: {referenced}"
@@ -337,7 +340,12 @@ def generate(
             and not member_excluded(excluded_members, canonical, method)
             and not member_excluded(excluded_members, alias, method)
         ]
-        common_definition = [class_definition(type_name, methods)]
+        fields: Parameters = []
+        type_config = object_field(object_field(object_field(config, "common"), "types"), canonical)
+        if canonical == "QString" and "__concat" in object_field(type_config, "metamethods"):
+            operand_type = f"string | {type_name}"
+            fields.append(("__concat", f"({operand_type}, {operand_type}) -> string"))
+        common_definition = [class_definition(type_name, methods, fields=fields)]
         if enabled:
             constructors: list[str] = []
             for parameters in adapter["constructors"]:
@@ -347,6 +355,12 @@ def generate(
                     or f"{canonical}::new({signature})" in excluded_members
                 ):
                     continue
+                if canonical == "QString" and parameters:
+                    # Both input types have the same result. One union also accepts
+                    # callers whose argument has not been narrowed to either type.
+                    if parameters[0][1] == "$self":
+                        continue
+                    parameters = [(parameters[0][0], "string | $self")]
                 arguments = ", ".join(
                     f"{name}: {kind.replace('$self', type_name)}" for name, kind in parameters
                 )
@@ -360,6 +374,20 @@ def generate(
                 for declaration in builtins
             ]
         common_lines.append("\n".join(common_definition))
+    string_type = (string_alias if policies["QString"]["enabled"] and "QString" not in excluded
+                   else "_qtluau_ustring")
+    bytearray_alias = policies["QByteArray"]["alias"]
+    bytearray_type = (bytearray_alias if policies["QByteArray"]["enabled"] and "QByteArray" not in excluded
+                      else "_qtluau_bytearray")
+    type_aliases = {"ustring": string_type, "bytearray": bytearray_type}
+    common_lines = [
+        re.sub(r"\b(?:ustring|bytearray)\b", lambda match: type_aliases[match[0]], declaration)
+        for declaration in common_lines
+    ]
+    builtins = [
+        re.sub(r"\b(?:ustring|bytearray)\b", lambda match: type_aliases[match[0]], declaration)
+        for declaration in builtins
+    ]
     variant_name = "_qtluau_QVariant"
     variant_methods = VARIANT_METHODS
     variant_policy = policies["QVariant"]
@@ -369,12 +397,16 @@ def generate(
         and not member_excluded(excluded_members, "QVariant", method)
         and not member_excluded(excluded_members, variant_policy["alias"], method)
     ]))
+    common_lines.append(
+        'declare extern type _qtluau_QIcon extends _qtluau_QVariant with\n'
+        '    type_name: (self: _qtluau_QIcon) -> "QIcon"\nend'
+    )
     if variant_policy["enabled"] and "QVariant" not in excluded:
         alias = variant_policy["alias"]
         signature = (
             "{}"
             if constructor_excluded(excluded_members, "QVariant")
-            else constructor_table([f"(() -> {variant_name})", f"((value: any, typeName: string?) -> {variant_name})"])
+            else constructor_table([f"(() -> {variant_name})", f"((value: any, typeName: (string | {string_type})?) -> {variant_name})"])
         )
         common_lines.append(f"declare {alias}: {signature}")
         lines.append(f"    QVariant: typeof({alias}),")
@@ -399,8 +431,8 @@ def generate(
             raise ValueError(
                 "qt.ui_tools.enabled requires QWidget in the selected/dependency type set"
             )
-        lines.append("    loadUiWidgetXml: (xml: string) -> _qt_QWidget,")
-        lines.append("    loadUiWidgetFile: (path: string) -> _qt_QWidget,")
+        lines.append(f"    loadUiWidgetXml: (xml: string | {string_type}) -> _qt_QWidget,")
+        lines.append(f"    loadUiWidgetFile: (path: string | {string_type}) -> _qt_QWidget,")
     lines[-1] = lines[-1].rstrip(",")
     lines.append("}")
     (out_dir / "common.d.luau").write_text("\n\n".join(common_lines) + "\n", encoding="utf-8")
@@ -424,6 +456,8 @@ def generate(
     if functions:
         combined += "\n" + generated_functions.read_text(encoding="utf-8")
     extension_text = extension_definitions(object_list_field(config, "_extensions"))
+    extension_text = re.sub(r"\b(?:ustring|bytearray)\b",
+                            lambda match: type_aliases[match[0]], extension_text)
     (out_dir / "extensions.d.luau").write_text(extension_text, encoding="utf-8")
     combined = merge_namespace_declarations(combined + "\n" + extension_text)
     (out_dir / "qtluau.d.luau").write_text(combined, encoding="utf-8")

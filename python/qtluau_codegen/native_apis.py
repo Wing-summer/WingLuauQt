@@ -180,8 +180,6 @@ def emit_native_apis(
                 lua_type = str(entry.get("integer_type", "number"))
             elif bare in {"quint64", "qulonglong", "quintptr", "unsigned long long"}:
                 lua_type = str(entry.get("unsigned_integer_type", "number"))
-            elif not result and bare == "QString":
-                lua_type = "string | ustring"
             elif not result and bare == "QByteArray":
                 lua_type = "string | bytearray"
             if not result and lua_type.startswith("integer"):
@@ -220,14 +218,16 @@ def emit_native_apis(
             for field in record.fields:
                 if field.is_static:
                     continue
-                arg, lua, _ = conversion(field.type_spelling)
-                read = conversion(field.type_spelling)[2].format(expr="value")
-                result = conversion(field.type_spelling, True)[2].format(expr=f"self.{field.name}")
+                arg, write_type, argument = conversion(field.type_spelling)
+                read = argument.format(expr="value")
+                _, read_type, returned = conversion(field.type_spelling, True)
+                result = returned.format(expr=f"self.{field.name}")
                 state = ", lua_State *L" if "qtToLua" in result else ""
                 code.append(
                     f'cls.addProperty("{field.name}", [](const {native} &self{state}) {{ return {result}; }}, []({native} &self, {arg} value) {{ self.{field.name} = {read}; }});'
                 )
-                properties.append({"name": field.name, "type": lua, "readonly": False})
+                properties.append({"name": field.name, "type": read_type,
+                                   "write_type": write_type, "readonly": False})
             methods: list[JsonObject] = []
             for method in record.methods:
                 if (

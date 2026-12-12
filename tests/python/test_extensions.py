@@ -25,6 +25,9 @@ def main() -> None:
         methods = {method["name"] for method in service["methods"]}
         assert {"echo", "echoView", "kind", "roundtrip"} <= methods
         assert not {"hiddenSlot", "secret", "publicSlot"} & methods
+        utf8 = next(method for method in service["methods"] if method["name"] == "echoUtf8")
+        assert utf8["parameters"] == ["string | ustring"]
+        assert utf8["result"] == "string"
         assert all("Qt 6." in path.read_text() for path in out.glob("qt_ext_moc_*.cpp"))
         definition = definitions(metadata)
         assert "extends _qt_QWidget" in definition and "_qt_QDialog" not in definition
@@ -37,7 +40,7 @@ def main() -> None:
         narrowed_metadata = emit_extensions(narrowed, out, fixture)
         service = next(entry for entry in narrowed_metadata if entry["name"] == "ScriptService")
         kinds = [method for method in service["methods"] if method["name"] == "kind"]
-        assert len(kinds) == 1 and kinds[0]["parameters"] == ["string"]
+        assert len(kinds) == 1 and kinds[0]["parameters"] == ["string | ustring"]
         assert not service["constructible"]
         # Original policy is also sufficient for the standalone definition CLI path.
         generate(config, out / "definitions", fixture)

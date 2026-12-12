@@ -15,6 +15,7 @@ def mapped_type(
     object_types: set[str] | None = None,
     widget_types: set[str] | None = None,
     layout_types: set[str] | None = None,
+    sdk_objects: set[str] | None = None,
 ) -> tuple[str, str, str] | None:
     # Mutable references, pointers and unsupported signatures need an explicit host facade.
     """Return supported C++ and Luau spellings for a native type, or None."""
@@ -26,6 +27,15 @@ def mapped_type(
         if "const" in spelling:
             return None
         native = pointer[1]
+        if sdk_objects and native in sdk_objects:
+            if result:
+                return (
+                    "luabridge::LuaRef",
+                    "_qt_" + native,
+                    f"([L]({native} *value) {{{{ return value ? luabridge::LuaRef(L, "
+                    f"QtObjectRef<{native}>(value)) : luabridge::LuaRef(L); }}}})({{expr}})",
+                )
+            return (f"QtArgument<{bare}>", "_qt_" + native, "{expr}.value")
         lua = (
             "_qt_QWidget"
             if widget_types is not None and native in widget_types
@@ -48,7 +58,7 @@ def mapped_type(
     aliases = {
         "QByteArray": "string",
         "QByteArrayList": "{string}",
-        "QStringList": "{string}",
+        "QStringList": "{ustring}" if result else "{string | ustring}",
         "QVariantList": "{any}",
         "QVariantMap": "{[string]: any}",
         "QVariantHash": "{[string]: any}",
@@ -60,6 +70,7 @@ def mapped_type(
         if match:
             element = mapped_type(
                 match.group(2).strip(),
+                result,
                 object_types=object_types,
                 widget_types=widget_types,
                 layout_types=layout_types,
@@ -70,6 +81,7 @@ def mapped_type(
         if match:
             element = mapped_type(
                 match.group(2).strip(),
+                result,
                 object_types=object_types,
                 widget_types=widget_types,
                 layout_types=layout_types,
@@ -85,17 +97,19 @@ def mapped_type(
     if bare == "void" and result:
         return ("void", "()", "{expr}")
     if bare == "std::string":
-        return ("std::string", "string", "{expr}")
-    if bare == "QAnyStringView":
+        if result:
+            return ("std::string", "string", "{expr}")
+        return ("QtArgument<std::string>", "string | ustring", "{expr}.value")
+    if bare in {"QStringView", "QAnyStringView"}:
         return (
-            "std::string",
-            "string",
-            "toUtf8String({expr})" if result else "QAnyStringView({expr})",
+            "luabridge::LuaRef" if result else "QtArgument<QString>",
+            "ustring" if result else "string | ustring",
+            "qtToLua(L, {expr}.toString())" if result else bare + "({expr}.value)",
         )
     if bare == "QString":
         return (
             "luabridge::LuaRef" if result else "QtArgument<QString>",
-            "string",
+            "ustring" if result else "string | ustring",
             "qtToLua(L, {expr})" if result else "{expr}.value",
         )
     if bare in ("QColor", "QFont"):

@@ -8,16 +8,16 @@
 #include <QMetaProperty>
 
 namespace qtluau {
-luabridge::LuaRef QtWidgetRef::property(const std::string &name,
+luabridge::LuaRef QtWidgetRef::property(const QtArgument<std::string> &name,
                                         lua_State *L) const {
-  const QByteArray key(name.data(), static_cast<qsizetype>(name.size()));
+  const QByteArray key(name.value.data(), static_cast<qsizetype>(name.value.size()));
   return variantToLua(L, get()->property(key.constData()));
 }
 
-bool QtWidgetRef::setProperty(const std::string &name,
+bool QtWidgetRef::setProperty(const QtArgument<std::string> &name,
                               const luabridge::LuaRef &value) {
   QWidget *widget = get();
-  const QByteArray key(name.data(), static_cast<qsizetype>(name.size()));
+  const QByteArray key(name.value.data(), static_cast<qsizetype>(name.value.size()));
   const int index = widget->metaObject()->indexOfProperty(key.constData());
   QVariant converted = variantFromLua(value);
   if (index >= 0) {
@@ -37,17 +37,17 @@ bool QtWidgetRef::setProperty(const std::string &name,
   return widget->property(key.constData()) == converted;
 }
 
-luabridge::LuaRef QObjectRef::property(const std::string &name,
+luabridge::LuaRef QObjectRef::property(const QtArgument<std::string> &name,
                                        lua_State *L) const {
-  const QByteArray key(name.data(), static_cast<qsizetype>(name.size()));
+  const QByteArray key(name.value.data(), static_cast<qsizetype>(name.value.size()));
   return variantToLua(L, get()->property(key.constData()));
 }
 
-bool QObjectRef::setProperty(const std::string &name,
+bool QObjectRef::setProperty(const QtArgument<std::string> &name,
                              const luabridge::LuaRef &value) {
   requireWritable();
   QObject *widget = get();
-  const QByteArray key(name.data(), static_cast<qsizetype>(name.size()));
+  const QByteArray key(name.value.data(), static_cast<qsizetype>(name.value.size()));
   const int index = widget->metaObject()->indexOfProperty(key.constData());
   QVariant converted = variantFromLua(value);
   if (index >= 0) {

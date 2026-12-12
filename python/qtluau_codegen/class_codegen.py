@@ -250,7 +250,8 @@ def render_members(
         )
         registration.append(f'cls.addProperty("{name}", {getter}{setter});')
         properties_metadata.append(
-            {"name": name, "type": result[1], "readonly": bool(prop["readonly"])}
+            {"name": name, "type": result[1], "write_type": argument[1],
+             "readonly": bool(prop["readonly"])}
         )
     helpers.append("};")
     return registration, helpers, methods_metadata, properties_metadata

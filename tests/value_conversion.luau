@@ -15,7 +15,7 @@ assert(not pcall(function() variant.new({1}, "QStringList") end))
 -- Exercise SDK-discovered value APIs and native default arguments.
 local discoveredColor = qt.QColor.new(20, 40, 60)
 assert(discoveredColor:lighter():is_valid())
-assert(type(discoveredColor:name()) == "string")
+assert(discoveredColor:name():compare("#14283c") == 0)
 local discoveredFont = qt.QFont.new()
 discoveredFont:set_pixel_size(18)
 assert(discoveredFont:pixel_size() == 18)

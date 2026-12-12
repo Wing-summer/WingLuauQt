@@ -30,12 +30,15 @@ from .catalog import (
     WIDGET_POINTERS,
     WIDGETS,
 )
+from .discovery import SDK_ENUMS, SDK_FLAGS
 from .exclusions import excluded_method
 from .extensions import definitions as extension_definitions
 from .extensions import emit_extensions
+from .framework_bindings import SdkBindings
 from .function_naming import rename_registration_source, rename_registrations
 from .header_guards import guard_headers
 from .models import ClassDefinition, JsonObject, NativeMethod, object_field, string_list_field
+from .module_policy import KEYWORDS
 from .sdk_version import selected_version, validate_version
 from .selection import matches, resolve
 from .type_mapping import mapped_type
@@ -55,11 +58,6 @@ CPP_ITERATORS = {
     "erase",
     "insertIterator",
 }
-
-LUA_KEYWORDS = set(
-    "and break do else elseif end false for function if in local nil not or repeat return then true until while".split()
-)
-
 
 def write(path: pathlib.Path, content: str) -> None:
     """Write UTF-8 text only when its content differs from the existing file."""
@@ -123,6 +121,43 @@ def emit(
             ]
         )
     )
+    sdk_objects = set(string_list_field(object_field(config, "qt"), "objects"))
+    unsupported = sdk_objects - (OBJECT_POINTERS - WIDGET_POINTERS - LAYOUT_POINTERS - {"QObject"})
+    if unsupported:
+        raise ValueError("Expected non-widget QObject subclasses: " + ", ".join(sorted(unsupported)))
+    sdk = SdkBindings(config)
+    namespaces = object_field(object_field(config, "sdk_bindings"), "enum_namespaces")
+
+    def widget_type(spelling: str, result: bool = False) -> tuple[str, str, str] | None:
+        """Map widget signatures using the SDK namespace and value conversions."""
+        if spelling in {"QIcon", "const QIcon &"}:
+            if result:
+                return "VariantBox", "_qtluau_QIcon", "VariantBox{{QVariant::fromValue({expr})}}"
+            return (
+                "const VariantBox &",
+                "_qtluau_QIcon",
+                "([](const VariantBox &box) {{ "
+                "if (box.value.metaType() != QMetaType::fromType<QIcon>()) {{ "
+                'throw std::invalid_argument("Expected QIcon"); }} '
+                "return box.value.value<QIcon>(); }})({expr})",
+            )
+        if spelling in {"QKeySequence", "const QKeySequence &"}:
+            if result:
+                return "luabridge::LuaRef", "ustring", "qtToLua(L, {expr}.toString())"
+            return ("QtArgument<QString>", "string | ustring",
+                    "QKeySequence::fromString({expr}.value)")
+        owner = spelling.partition("::")[0]
+        if owner in namespaces and (spelling in SDK_ENUMS or spelling in SDK_FLAGS):
+            conversion = sdk.conversion(spelling, owner, result)
+            if conversion is None:
+                return None
+            if result:
+                return ("luabridge::LuaRef" if "qtToLua" in conversion.write else "int",
+                        conversion.lua, conversion.write)
+            return conversion.cpp, conversion.lua, conversion.read
+        return mapped_type(spelling, result, OBJECT_POINTERS, WIDGET_POINTERS,
+                           LAYOUT_POINTERS, sdk_objects)
+
     additions = [
         n
         for n in selected
@@ -210,7 +245,7 @@ def emit(
                     }
                 )
                 continue
-            if mn in LUA_KEYWORDS:
+            if mn in KEYWORDS:
                 skipped.append({"class": name, "method": method, "reason": "Luau reserved word"})
                 continue
             if mn in existing or mn.startswith("operator") or method["static"]:
@@ -235,18 +270,8 @@ def emit(
                 method.get("minimum_args", len(method["args"])), len(method["args"]) + 1
             ):
                 types = [
-                    mapped_type(
-                        method["result"], True, OBJECT_POINTERS, WIDGET_POINTERS, LAYOUT_POINTERS
-                    ),
-                    *[
-                        mapped_type(
-                            arg,
-                            object_types=OBJECT_POINTERS,
-                            widget_types=WIDGET_POINTERS,
-                            layout_types=LAYOUT_POINTERS,
-                        )
-                        for arg in method["args"][:count]
-                    ],
+                    widget_type(method["result"], True),
+                    *[widget_type(arg) for arg in method["args"][:count]],
                 ]
                 if not all(types):
                     skipped.append(
@@ -274,6 +299,8 @@ def emit(
             declaration + " {",
             "    (void)cls;",
         ]
+        if any("QtObjectRef<" in types[0][2] for overloads in groups.values() for _, types in overloads):
+            code.insert(0, '#include "qtluau/object_ref.hpp"')
         accessors = object_field(object_field(config, "qt"), "content_accessors")
         if any(accessors.get(method["owner"] + "::" + method["name"]) in {"menu", "menu_widget", "set_menu"}
                for overloads in groups.values() for method, _ in overloads):
@@ -310,7 +337,7 @@ def emit(
                     raise ValueError("Unsupported window content operation: " + str(operation))
                 statement = ("qtluau::qtOwnedToLua(L, " + expr + ")" if operation == "take" else types[0][2].format(expr=expr))
                 body = ("" if types[0][0] == "void" else "return ") + statement + ";"
-                state_parameter = ", lua_State* L" if "qtToLua" in types[0][2] else ""
+                state_parameter = ", lua_State* L" if types[0][0] == "luabridge::LuaRef" else ""
                 lambdas.append(
                     f'[]({wrapper}& self{", " if params else ""}{params}{state_parameter}) {{ auto* native = qobject_cast<{name}*>(self.get()); if (!native) throw std::runtime_error("Qt widget type mismatch"); {body} }}'
                 )

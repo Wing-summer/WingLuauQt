@@ -18,13 +18,13 @@ for _, widget in ipairs(widgets) do
     assert(widget ~= nil)
 end
 
-assert(qt.QTextEdit.new("hello"):to_plain_text() == "hello")
-assert(qt.QPlainTextEdit.new("plain"):to_plain_text() == "plain")
-assert(qt.QRadioButton.new("radio"):text() == "radio")
-assert(qt.QCommandLinkButton.new("command"):text() == "command")
-assert(qt.QGroupBox.new("group"):title() == "group")
-assert(qt.QMenu.new("menu"):title() == "menu")
-assert(qt.QToolBar.new("toolbar"):window_title() == "toolbar")
+assert(qt.QTextEdit.new("hello"):to_plain_text():to_utf8() == "hello")
+assert(qt.QPlainTextEdit.new("plain"):to_plain_text():to_utf8() == "plain")
+assert(qt.QRadioButton.new("radio"):text():to_utf8() == "radio")
+assert(qt.QCommandLinkButton.new("command"):text():to_utf8() == "command")
+assert(qt.QGroupBox.new("group"):title():to_utf8() == "group")
+assert(qt.QMenu.new("menu"):title():to_utf8() == "menu")
+assert(qt.QToolBar.new("toolbar"):window_title():to_utf8() == "toolbar")
 
 local tabBar = qt.QTabBar.new()
 assert(tabBar:count() == 0)

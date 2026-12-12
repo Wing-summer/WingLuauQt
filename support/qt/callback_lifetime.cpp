@@ -4,6 +4,7 @@
 
 #include "qtluau/callback.hpp"
 #include "qtluau/qobject_value.hpp"
+#include "qtluau/value_conversion.hpp"
 #include "qtluau/widget_wrappers.hpp"
 #include <QDebug>
 #include <QGlobalStatic>
@@ -363,8 +364,9 @@ std::function<void()> makeLuaCallback(luabridge::LuaRef callback) {
         });
     };
 }
-void connectLuaSignal(QObject *sender, QAnyStringView signal,
-                      luabridge::LuaRef callback) {
+static void connectLuaSignal(QObject *sender, QAnyStringView signal,
+                             luabridge::LuaRef callback,
+                             Qt::ConnectionType connectionType) {
     const QByteArray requested = signal.toString().toUtf8();
     auto snake = [](const QByteArray &name) {
         QByteArray result;
@@ -481,18 +483,27 @@ void connectLuaSignal(QObject *sender, QAnyStringView signal,
     receiver->callback = std::move(invoke);
     const QMetaMethod slot = receiver->metaObject()->method(
         receiver->metaObject()->indexOfSlot("dispatch()"));
-    if (!QObject::connect(sender, selected, receiver, slot)) {
+    if (!QObject::connect(sender, selected, receiver, slot, connectionType)) {
         delete receiver;
         throw std::runtime_error("Cannot connect the Qt signal");
     }
 }
-void QtWidgetRef::connect(const std::string &signal,
-                          luabridge::LuaRef callback) {
-    connectLuaSignal(get(), QAnyStringView(signal), std::move(callback));
+void connectLuaSignal(QObject *sender, QAnyStringView signal,
+                      luabridge::LuaRef callback) {
+    connectLuaSignal(sender, signal, std::move(callback), Qt::AutoConnection);
 }
-void QObjectRef::connect(const std::string &signal,
+void QtWidgetRef::connectQueued(const QtArgument<std::string> &signal,
+                                luabridge::LuaRef callback) {
+    connectLuaSignal(get(), QAnyStringView(signal.value), std::move(callback),
+                     Qt::QueuedConnection);
+}
+void QtWidgetRef::connect(const QtArgument<std::string> &signal,
+                          luabridge::LuaRef callback) {
+    connectLuaSignal(get(), QAnyStringView(signal.value), std::move(callback));
+}
+void QObjectRef::connect(const QtArgument<std::string> &signal,
                          luabridge::LuaRef callback) {
-    connectLuaSignal(get(), QAnyStringView(signal), std::move(callback));
+    connectLuaSignal(get(), QAnyStringView(signal.value), std::move(callback));
 }
 void clearLuaCallbacks(lua_State *L) {
     if (!L) {

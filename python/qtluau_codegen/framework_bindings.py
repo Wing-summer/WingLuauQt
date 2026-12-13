@@ -86,13 +86,22 @@ class SdkBindings:
 
     def methods(self, native: str, seen: set[str] | None = None) -> list[NativeMethod]:
         """Scan inherited public methods when requested, respecting C++ name hiding."""
+        base_type = text(self.adapter(native), "instance_base") if seen is None else ""
         seen = set() if seen is None else seen
         if native in seen or native not in NATIVE_CLASSES:
             return []
         seen.add(native)
         record = NATIVE_CLASSES[native]
         result = list(record["methods"])
-        if self.adapter(native).get("inherited_methods") or len(seen) > 1:
+        if base_type:
+            members = object_field(object_field(self.config, "sdk_bindings"), "inherited_members")
+            selected = set(string_list_field(members, base_type))
+            if not selected or base_type not in record["bases"]:
+                raise ValueError("Expected a direct base with selected members: " + base_type)
+            result = [method for method in result if method["name"] not in selected]
+            result.extend(method for method in self.methods(base_type, seen)
+                          if not method["static"] and method["name"] in selected)
+        elif self.adapter(native).get("inherited_methods") or len(seen) > 1:
             own = {method["name"] for method in result}
             for base in record["bases"]:
                 if base != "QObject":
@@ -439,6 +448,9 @@ class SdkBindings:
             if method["static"]
             else ("self.get()->" if self.object_type(native) else "self.")
         )
+        base_type = text(self.adapter(native), "instance_base")
+        if receiver and base_type and method["owner"] != native:
+            target = f"static_cast<{base_type} *>(self.get())->"
         if provider and not method["static"]:
             target = f"QtObjectRef<{native}>({provider}(), false).get()->"
         overloads: list[tuple[str, str, str]] = []
@@ -498,9 +510,10 @@ class SdkBindings:
                 body.append(f'{guard}(' + ", ".join(guard_args) + ");")
             redirected = text(object_field(adapter, "methods"), method["name"])
             if redirected:
-                if method["static"]:
-                    raise ValueError("Call adapters require an instance method")
-                call = redirected + "(" + ", ".join([receiver_pointer, *[call_args[index] for index in range(call_limit)]]) + ")"
+                redirect_args = [call_args[index] for index in range(call_limit)]
+                if not method["static"]:
+                    redirect_args.insert(0, receiver_pointer)
+                call = redirected + "(" + ", ".join(redirect_args) + ")"
             if refined:
                 call = "qobject_cast<" + refined + ">(" + call + ")"
             if method["result"] == "void":
@@ -569,6 +582,8 @@ class SdkBindings:
             ):
                 raise ValueError("Invalid native instance provider: " + provider)
             includes.add(owner)
+        if text(self.adapter(native), "instance_base"):
+            static_only = False
         includes.update(self.dependencies(native, static_only))
         paint_devices = self.paint_devices(native, static_only)
         connector, signal_signatures = signal_connector(self, native) if self.object_type(native) and not static_only and not provider else ([], [])
@@ -799,7 +814,10 @@ def emit_framework_bindings(
         for module in object_field(entry, "functions"):
             functions[module] = object_field(object_field(entry, "functions"), module)
         for native in object_field(entry, "classes"):
-            roots[native] = object_field(object_field(entry, "classes"), native)
+            policy_entry = object_field(object_field(entry, "classes"), native)
+            roots[native] = dict(policy_entry)
+            if text(generator.adapter(native), "instance_base"):
+                roots[native]["static_only"] = False
         for alias, native in object_field(entry, "aliases").items():
             if not isinstance(native, str):
                 raise ValueError("Aliases must select native classes")

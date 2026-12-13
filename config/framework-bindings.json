@@ -80,6 +80,7 @@
           "static_only": true,
           "implicit_parent": true
         },
+        "QProgressDialog": {},
         "QFileDialog": {
           "static_only": true,
           "implicit_parent": true

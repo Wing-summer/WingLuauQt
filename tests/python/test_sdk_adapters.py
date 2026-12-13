@@ -70,6 +70,47 @@ class SdkAdapterTests(unittest.TestCase):
         generator = SdkBindings({"exclude": {"classes": ["QString"]}})
         self.assertEqual(generator.string_type, "_qtluau_ustring")
 
+    def test_static_method_adapter(self) -> None:
+        """Forward static arguments without inserting an instance receiver."""
+        query = method("query")
+        query["static"] = True
+        query["args"] = ["int"]
+        NATIVE_CLASSES["QSandboxDevice"]["methods"].append(query)
+        config: JsonObject = {"sdk_bindings": {
+            "modules": {"devices": {"device": "QSandboxDevice"}},
+            "class_adapters": {"QSandboxDevice": {
+                "methods": {"query": "Host::query"}}}}}
+        with tempfile.TemporaryDirectory() as temporary:
+            output = pathlib.Path(temporary)
+            emit_framework_bindings(config, output)
+            code = (output / "custom/sdk_QSandboxDevice.cpp").read_text()
+            self.assertIn("Host::query(arg0)", code)
+            self.assertNotIn("QSandboxDevice::query(", code)
+
+    def test_selected_instance_methods(self) -> None:
+        """Expose configured inherited methods without opening the full base API."""
+        NATIVE_CLASSES["QSandboxDevice"]["bases"] = ["QFixtureBase"]
+        inherited = [method("run"), method("hide")]
+        for item in inherited:
+            item["owner"] = "QFixtureBase"
+        NATIVE_CLASSES["QFixtureBase"] = {
+            "source": "fixture.hpp", "bases": ["QObject"], "methods": inherited,
+            "abstract": False, "default_ctor": True, "dependencies": []}
+        self.addCleanup(NATIVE_CLASSES.pop, "QFixtureBase")
+        config: JsonObject = {"sdk_bindings": {
+            "inherited_members": {"QFixtureBase": ["run"]},
+            "class_adapters": {"QSandboxDevice": {"instance_base": "QFixtureBase"}}}}
+        generator = SdkBindings(config)
+        self.assertEqual([item["name"] for item in generator.methods("QSandboxDevice")],
+                         ["ready", "open", "unknown", "run"])
+        with tempfile.TemporaryDirectory() as temporary:
+            output = pathlib.Path(temporary)
+            generator.emit_class("QSandboxDevice", output, True)
+            code = (output / "sdk_QSandboxDevice.cpp").read_text()
+            self.assertIn("static_cast<QFixtureBase *>(self.get())->run()", code)
+            self.assertIn("self.get()->ready()", code)
+            self.assertNotIn("->hide()", code)
+
     def test_module_factory_and_typed_guards(self) -> None:
         config: JsonObject = {
             "qt": {"namespace": "lkqt"},

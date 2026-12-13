@@ -383,7 +383,7 @@ class SdkBindings:
         return value
 
     def method(
-        self, native: str, method: NativeMethod, provider: str = "", parent_index: int | None = None
+        self, native: str, method: NativeMethod, provider: str = "", bound: dict[int, str] | None = None
     ) -> list[tuple[str, str, str]]:
         """Emit callable overload prefixes, including actual C++ output parameters."""
         refined = text(object_field(self.adapter(native), "return_types"), method["name"])
@@ -411,7 +411,12 @@ class SdkBindings:
                 }
             )
             return []
-        bound = {parent_index: "nullptr"} if parent_index is not None else {}
+        bound = bound or {}
+        predicate = text(object_field(self.adapter(native), "result_predicates"), method["name"])
+        if predicate:
+            predicate = identifier(predicate)
+            if method["result"] == "void":
+                raise ValueError("A result predicate requires a return value")
         inputs: list[tuple[int, Conversion]] = []
         outputs: list[tuple[int, str, Conversion, bool]] = []
         for index, spelling in enumerate(method["args"]):
@@ -536,6 +541,8 @@ class SdkBindings:
                     body.append(f"arg{position}.releaseOwnership();")
             returns.extend((f"output{index}", converted) for index, _, converted, _ in outputs)
             expressions = [converted.write.format(expr=value) for value, converted in returns]
+            if predicate:
+                expressions.append(f"bool(result.{predicate}())")
             if len(expressions) == 1:
                 body.append("return " + expressions[0] + ";")
             elif expressions:
@@ -546,6 +553,8 @@ class SdkBindings:
                 + [f"arg{i}: {converted.lua}" for i, (_, converted) in enumerate(chosen)]
             )
             results = [converted.lua for _, converted in returns]
+            if predicate:
+                results.append("boolean")
             lua_result = "(" + ", ".join(results) + ")" if len(results) != 1 else results[0]
             checker = ",".join(converted.cpp for _, converted in chosen)
             overloads.append(
@@ -676,14 +685,25 @@ class SdkBindings:
                                         for kind in method["args"])):
             if method.get("signal") or not self.method_allowed(native, method) or (static_only and not method["static"]):
                 continue
-            overloads = self.method(native, method, provider)
-            if implicit_parent and method["static"]:
+            bindings: list[dict[int, str]] = [{}]
+            if method["static"]:
+                implicit = string_list_field(
+                    object_field(self.adapter(native), "implicit_arguments"), method["name"]
+                )
                 for index, (name, spelling) in enumerate(
                     zip(method.get("parameter_names", []), method["args"])
                 ):
-                    if name == "parent" and re.sub(r"\s+", "", spelling) == "QWidget*":
-                        overloads.extend(self.method(native, method, provider, index))
-                        break
+                    if implicit_parent and name == "parent" and re.sub(r"\s+", "", spelling) == "QWidget*":
+                        value = "nullptr"
+                    elif name in implicit:
+                        value = "{}"
+                    else:
+                        continue
+                    bindings += [{**binding, index: value} for binding in bindings]
+            overloads = [
+                overload for binding in bindings
+                for overload in self.method(native, method, provider, binding)
+            ]
             for checker, expression, signature in overloads:
                 methods.setdefault(
                     (method["name"], method["static"] or bool(provider)), {}

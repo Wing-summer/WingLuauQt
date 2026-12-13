@@ -87,6 +87,27 @@ class SdkAdapterTests(unittest.TestCase):
             self.assertIn("Host::query(arg0)", code)
             self.assertNotIn("QSandboxDevice::query(", code)
 
+    def test_implicit_argument_and_result_predicate(self) -> None:
+        """Keep both call shapes and their additional boolean result in sync."""
+        query = method("lookup")
+        query["static"] = True
+        query["result"] = "QString"
+        query["args"] = ["int", "int"]
+        query["parameter_names"] = ["scope", "key"]
+        NATIVE_CLASSES["QSandboxDevice"]["methods"].append(query)
+        generator = SdkBindings({"sdk_bindings": {"class_adapters": {
+            "QSandboxDevice": {
+                "implicit_arguments": {"lookup": ["scope"]},
+                "result_predicates": {"lookup": "isEmpty"}}}}})
+        with tempfile.TemporaryDirectory() as temporary:
+            output = pathlib.Path(temporary)
+            _, _, shape = generator.emit_class("QSandboxDevice", output, True)
+            code = (output / "sdk_QSandboxDevice.cpp").read_text()
+            self.assertIn("QSandboxDevice::lookup(arg0, arg1)", code)
+            self.assertIn("QSandboxDevice::lookup({}, arg0)", code)
+            self.assertEqual(code.count("result.isEmpty()"), 2)
+            self.assertEqual(shape.count(", boolean)"), 2)
+
     def test_selected_instance_methods(self) -> None:
         """Expose configured inherited methods without opening the full base API."""
         NATIVE_CLASSES["QSandboxDevice"]["bases"] = ["QFixtureBase"]

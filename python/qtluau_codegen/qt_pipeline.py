@@ -328,7 +328,9 @@ def emit(
                 elif operation == "set":
                     expr = f"qtluau::replaceWidgetContentTarget(native, {callargs})"
                 elif operation == "take":
-                    expr = "qtluau::takeWidgetContentTarget(native)"
+                    # A native take operation transfers ownership without a host adapter.
+                    if owner in string_list_field(object_field(config, "qt"), "host_windows"):
+                        expr = "qtluau::takeWidgetContentTarget(native)"
                 elif operation in {"menu", "menu_widget"}:
                     expr = "qtluau::windowMenuTarget(native, " + ("true" if operation == "menu" else "false") + ")"
                 elif operation == "set_menu":
